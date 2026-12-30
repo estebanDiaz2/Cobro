@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+[30/12, 5:48 a.m.] 3206920509: <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -278,3 +278,137 @@ cargar();
 </script>
 </body>
 </html>
+[30/12, 5:54 a.m.] 3206920509: <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Cobro</title>
+<style>
+body{font-family:Arial;background:#f4f6f8;margin:0;padding:16px}h1{color:#14532d}
+.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
+input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
+button{background:#16a34a;color:#fff;border:0;font-weight:bold}.azul{background:#2563eb}.rojo{background:#b91c1c}
+.item{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin:10px 0}small{color:#666}
+.saldo{font-size:20px;color:#b91c1c;font-weight:bold}.fila{display:flex;gap:8px}.info{flex:1}
+.flecha{width:52px;background:#374151}.num{background:#14532d;color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:bold;flex:none}
+.menu{background:#14532d;text-align:left;font-size:18px;padding:16px}.sec{display:none}
+.grande{font-size:22px;color:#14532d}.mora{background:#b91c1c;color:#fff;padding:3px 8px;border-radius:8px}
+.hoy{background:#16a34a;color:#fff;padding:3px 8px;border-radius:8px}
+</style></head><body>
+<h1>💰 Cobro</h1><div class="card"><b id="resumen">Cargando...</b></div>
+<div id="app"></div>
+<script>
+const U="https://wyjagoridtsuwhujcvrk.supabase.co",K="sb_publishable_V__vkkdW14aPHFgiN2tP7g_xOjBUOL4";
+const DIAS=["","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+let cob=null,cli=[],pre=[],pag=[],gas=[],liq=[];
+const H={apikey:K,Authorization:"Bearer "+K,"Content-Type":"application/json",Prefer:"return=representation"};
+const $=i=>document.getElementById(i),pl=n=>"$"+Math.round(+n||0).toLocaleString("es-CO");
+const hoy=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Bogota"});
+const esHoy=f=>f&&new Date(f).toLocaleDateString("en-CA",{timeZone:"America/Bogota"})==hoy();
+const fd=s=>new Date((s||hoy()).slice(0,10)+"T12:00:00"),ds=f=>(fd(f).getDay()+6)%7+1;
+const diasOpts=DIAS.slice(1,7).map((d,i)=>`<option value="${i+1}">${d}</option>`).join("");
+const frecOpts=`<option value="diario">Paga diario</option><option value="semanal">Paga semanal</option><option value="quincenal">Paga quincenal</option><option value="mensual">Paga mensual</option>`;
+function formCredito(s){return `<input id="m${s}" type="number" placeholder="Capital que le prestas">
+<input id="i${s}" type="number" placeholder="Interés %"><input id="cu${s}" type="number" placeholder="Número de cuotas">
+<select id="f${s}">${frecOpts}</select><small>¿Qué día le cobras? (si es semanal)</small>
+<select id="d${s}">${diasOpts}</select>`}
+$("app").innerHTML=`
+<button class="menu" onclick="abrir('sLiq')">🧮 Liquidación de hoy ▾</button>
+<div class="card sec" id="sLiq"><div id="panel"></div><hr><b>🧾 Gastos de hoy</b>
+<select id="gcat"><option>Gasolina</option><option>Comida</option><option>Transporte</option><option>Moto / arreglo</option><option>Otro</option></select>
+<input id="gcon" placeholder="¿En qué fue?"><input id="gmon" type="number" placeholder="Cuánto gastaste">
+<button class="azul" onclick="addGasto()">Sumar gasto</button><div id="lgas"></div><hr>
+<div id="neto"></div><button onclick="liquidar()">Cerrar liquidación de hoy</button><hr><div id="lliq"></div></div>
+<button class="menu" onclick="abrir('sRuta')">🛣️ Ruta de hoy ▾</button>
+<div class="card sec" id="sRuta"><small>Diarios, los que les toca hoy y los de mora. Domingo no se pasa.</small><div id="ruta"></div></div>
+<button class="menu" onclick="abrir('sNuevo')">➕ Crear crédito ▾</button>
+<div class="card sec" id="sNuevo"><input id="cn" placeholder="Nombre"><input id="cc" placeholder="Celular">
+<input id="cd" placeholder="Dirección"><input id="cneg" placeholder="Negocio"><hr>${formCredito(1)}
+<button onclick="nuevo()">Guardar cliente y préstamo</button></div>
+<button class="menu" onclick="abrir('sRe')">🔁 Prestarle otra vez ▾</button>
+<div class="card sec" id="sRe"><input id="buscar" placeholder="Buscar nombre, celular o negocio" oninput="llenar()">
+<select id="pcli"></select>${formCredito(2)}<button class="azul" onclick="represtar()">Guardar nuevo préstamo</button></div>
+<button class="menu" onclick="abrir('sLista')">📋 Préstamos ▾</button>
+<div class="card sec" id="sLista"><input id="bl" placeholder="Buscar en la lista" oninput="pintar()"><div id="lista"></div></div>`;
+function abrir(id){let e=$(id).style.display=="block";document.querySelectorAll(".sec").forEach(s=>s.style.display="none");if(!e)$(id).style.display="block"}
+  async function get(t){return (await fetch(U+"/rest/v1/"+t+"?select=*",{headers:H})).json()}
+async function post(t,d){let r=await fetch(U+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)}),x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x}
+async function patch(t,id,d){await fetch(U+"/rest/v1/"+t+"?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(d)})}
+async function del(t,id){await fetch(U+"/rest/v1/"+t+"?id=eq."+id,{method:"DELETE",headers:H})}
+const ord=()=>[...cli].sort((a,b)=>(a.orden||0)-(b.orden||0));
+const pagado=p=>pag.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);
+function venc(p){let ini=fd(p.fecha_inicio),fin=fd(hoy());if(fin<ini)return 0;
+let dias=Math.floor((fin-ini)/864e5);
+if(p.frecuencia=="quincenal")return Math.floor(dias/15);
+if(p.frecuencia=="mensual")return Math.floor(dias/30);
+let n=0,d=new Date(ini);while(d<=fin){let s=(d.getDay()+6)%7+1;
+if(d>ini&&p.frecuencia=="diario"&&s!=7)n++;
+if(d>ini&&p.frecuencia=="semanal"&&s==+p.dia_cobro)n++;
+d.setDate(d.getDate()+1)}return n}
+const mora=p=>Math.max(0,Math.min(p.total,venc(p)*p.valor_cuota)-pagado(p));
+function toca(p){if(ds(hoy())==7||p.total-pagado(p)<=0)return false;
+if(mora(p)>0||p.frecuencia=="diario")return true;
+return p.frecuencia=="semanal"&&+p.dia_cobro==ds(hoy())}
+const cuentas=()=>({c:pag.filter(p=>esHoy(p.creado)).reduce((s,p)=>s+ +p.monto,0),
+p:pre.filter(p=>esHoy(p.creado)||p.fecha_inicio==hoy()).reduce((s,p)=>s+ +p.monto,0),
+g:gas.filter(g=>esHoy(g.creado)).reduce((s,g)=>s+ +g.monto,0)});
+async function mover(id,dir){let l=ord(),i=l.findIndex(c=>c.id==id),j=i+dir;
+if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];
+for(let k=0;k<l.length;k++){l[k].orden=k+1;await patch("clientes",l[k].id,{orden:k+1})}cli=l;pintar()}
+function llenar(){let q=($("buscar").value||"").toLowerCase();
+let f=ord().filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
+$("pcli").innerHTML=f.map(c=>`<option value="${c.id}">${c.nombre} · ${c.celular||""} · ${c.negocio||""}</option>`).join("")||"<option value=''>No se encontró</option>"}
+function pintar(){
+let tot=pre.reduce((s,p)=>s+ +p.total,0),cobrado=pag.reduce((s,p)=>s+ +p.monto,0);
+let cap=pre.reduce((s,p)=>s+ +p.monto,0),tg=gas.reduce((s,g)=>s+ +g.monto,0),car=tot-cobrado;
+let calle=pre.reduce((s,p)=>s+(p.total-pagado(p))*(p.monto/p.total),0);
+let gan=pag.reduce((s,x)=>{let p=pre.find(y=>y.id==x.prestamo_id);return p?s+ +x.monto*((p.total-p.monto)/p.total):s},0);
+$("resumen").innerHTML=`Clientes: ${cli.length} · En mora: ${pre.filter(p=>mora(p)>0).length}<br>Capital prestado: ${pl(cap)}<br>Cartera por cobrar: ${pl(car)}<br>Cobrado total: ${pl(cobrado)}<br>Gastos totales: ${pl(tg)}`;
+let h=cuentas(),neto=h.c-h.g-h.p,base=+(cob&&cob.base||0);
+let caja=base+cobrado-cap-tg-liq.reduce((s,l)=>s+ +l.entregado,0);
+$("panel").innerHTML=`<b>Hoy ${hoy()} (${DIAS[ds(hoy())]})</b><br>Cobrado hoy: ${pl(h.c)}<br>Prestado hoy: ${pl(h.p)}<br>Gastos hoy: ${pl(h.g)}`;
+$("neto").innerHTML=`<span class="grande"><b>Debes tener: ${pl(neto)}</b></span><hr>Capital en la calle: ${pl(calle)}<br>Cartera por cobrar: ${pl(car)}<br>Ganancia ya cobrada: ${pl(gan)}<br>${base>0?`Base: ${pl(base)}<br><b>Caja que debe tener: ${pl(caja)}</b>`:"<small>Sin base: cuentas del dueño</small>"}`;
+$("lliq").innerHTML=[...liq].reverse().slice(0,10).map(l=>`<div class="item"><b>${l.fecha}</b><br><small>Cobrado ${pl(l.cobrado)} · Prestado ${pl(l.prestado)} · Gastos ${pl(l.gastos)}</small><br>Entregado: <b>${pl(l.entregado)}</b></div>`).join("")||"Sin liquidaciones";
+let items=[];ord().forEach(c=>pre.filter(p=>p.cliente_id==c.id&&toca(p)).forEach(p=>items.push({c,p})));
+$("ruta").innerHTML=ds(hoy())==7?"Domingo no se pasa 🎉":items.map(({c,p},i)=>{
+let m=mora(p),sal=p.total-pagado(p);
+return `<div class="item fila"><div class="num">${i+1}</div><div class="info">
+<b>${c.nombre}</b> ${m>0?`<span class="mora">MORA ${pl(m)}</span>`:`<span class="hoy">HOY</span>`}<br>
+<small>${c.negocio||""} · ${c.direccion||""}</small><br>Cuota: <b>${pl(p.valor_cuota)}</b> ${p.frecuencia}${p.frecuencia=="semanal"?" · "+DIAS[p.dia_cobro]:""}<br>
+Debe: <b>${pl(sal)}</b><button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,sal)})">Registrar cuota ${pl(Math.min(p.valor_cuota,sal))}</button></div>
+<div><button class="flecha" onclick="mover('${c.id}',-1)">⬆️</button><button class="flecha" onclick="mover('${c.id}',1)">⬇️</button></div></div>`}).join("")||"Hoy no toca cobrarle a nadie 🎉";
+let q=($("bl").value||"").toLowerCase();
+$("lista").innerHTML=ord().flatMap(c=>pre.filter(p=>p.cliente_id==c.id).map(p=>{
+if(!((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q))return "";
+let sal=p.total-pagado(p),m=mora(p);
+return `<div class="item"><b>${c.nombre}</b> ${m>0?`<span class="mora">MORA ${pl(m)}</span>`:""}<br>
+<small>${c.celular||""} · ${c.negocio||""} · ${c.direccion||""}</small><br>
+Prestó: ${pl(p.monto)} · Total: ${pl(p.total)}<br>Cuota: <b>${pl(p.valor_cuota)}</b> ${p.frecuencia}${p.frecuencia=="semanal"?" los "+DIAS[p.dia_cobro]:""} (${p.cuotas} cuotas)<br>
+Ya pagó: ${pl(pagado(p))}<br><span class="saldo">Debe: ${pl(sal)}</span>
+${sal>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,sal)})">Registrar cuota ${pl(Math.min(p.valor_cuota,sal))}</button>`:"<br>✅ Pagado"}</div>`})).join("")||"Sin préstamos";
+$("lgas").innerHTML=gas.filter(g=>esHoy(g.creado)).reverse().map(g=>`<div class="item"><b>${g.categoria||"Gasto"}</b> · ${pl(g.monto)}<br><small>${g.concepto||""}</small><button class="rojo" onclick="borrarGasto('${g.id}')">Borrar gasto</button></div>`).join("")||"<small>Sin gastos hoy</small>"}
+async function cargar(){let c=await get("cobradores");
+if(!c.length)c=await post("cobradores",{nombre:"Esteban Díaz",ruta:"Varios lugares"});
+cob=c[0];cli=await get("clientes");pre=await get("prestamos");pag=await get("pagos");
+gas=await get("gastos");liq=await get("liquidaciones");llenar();pintar()}
+async function liquidar(){let h=cuentas(),n=h.c-h.g-h.p;
+if(liq.some(l=>l.fecha==hoy())&&!confirm("Ya liquidaste hoy. ¿Otra vez?"))return;
+if(!confirm("¿Cerrar el día? Debes tener "+pl(n)))return;
+await post("liquidaciones",{cobrador_id:cob.id,fecha:hoy(),cobrado:h.c,prestado:h.p,gastos:h.g,entregado:n});
+alert("Liquidación guardada ✅");cargar()}
+async function guardarPre(id,s){let m=+$("m"+s).value,i=+$("i"+s).value,cu=+$("cu"+s).value;
+if(!m||!cu)return alert("Falta capital o cuotas"),false;
+let t=m+m*i/100;
+await post("prestamos",{cliente_id:id,cobrador_id:cob.id,monto:m,interes:i,total:t,cuotas:cu,
+valor_cuota:Math.round(t/cu),frecuencia:$("f"+s).value,dia_cobro:+$("d"+s).value,fecha_inicio:hoy()});return true}
+async function nuevo(){if(!$("cn").value)return alert("Escribe el nombre");
+let c=await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,
+negocio:$("cneg").value,cobrador_id:cob.id,orden:cli.length+1});
+if(await guardarPre(c[0].id,1)){alert("Guardado ✅");cargar()}}
+async function represtar(){if(!$("pcli").value)return alert("Busca el cliente");
+if(await guardarPre($("pcli").value,2)){alert("Préstamo guardado ✅");cargar()}}
+async function pagar(id,m){if(confirm("¿Registrar pago de "+pl(m)+"?")){
+await post("pagos",{prestamo_id:id,cobrador_id:cob.id,monto:m});cargar()}}
+async function addGasto(){if(!$("gmon").value)return alert("Escribe cuánto gastaste");
+await post("gastos",{cobrador_id:cob.id,categoria:$("gcat").value,concepto:$("gcon").value,monto:+$("gmon").value});
+$("gcon").value="";$("gmon").value="";cargar()}
+async function borrarGasto(id){if(confirm("¿Borrar este gasto?")){await del("gastos",id);cargar()}}
+cargar();
+</script></body></html>
