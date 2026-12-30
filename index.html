@@ -167,7 +167,7 @@ $("gcon").value="";$("gmon").value="";cargar()}
 async function borrarGasto(id){if(confirm("¿Borrar este gasto?")){await del("gastos",id);cargar()}}
 cargar();
 </script>
-  <script>
+<script>
 async function crearCobrador(){
 let nombre=prompt("Nombre del cobrador, ej: Juan Ruta 1");if(!nombre)return;
 let cuenta=prompt("Nombre de cuenta, sin espacios, ej: ruta1");if(!cuenta)return;
@@ -177,12 +177,13 @@ headers:{...H,"Content-Type":"application/json"},
 body:JSON.stringify({nombre:nombre,cuenta:cuenta,clave:clave})});
 let d=await r.json();
 if(!r.ok)return alert("No se pudo: "+(d.error||r.status));
-alert("Cobrador creado ✅\nCuenta: "+cuenta+"\nContraseña: "+clave);
+alert("Cobrador creado\nCuenta: "+cuenta+"\nContraseña: "+clave);
 cargar()}
 setInterval(()=>{
-if(typeof cob=="undefined"||!cob||cob.rol!="admin")return;
+if(typeof cob=="undefined"||!cob||cob.rol!="administrador")return;
 if($("panelAdmin"))return;
 let div=document.createElement("div");div.id="panelAdmin";
-div.innerHTML='<button onclick="crearCobrador()" style="width:100%;padding:14px;font-size:17px">➕ Crear cobrador</button>';
-if(typeof cob=="undefined"||!cob||cob.rol!="administrador")return;
-},1000);</escript></body></html>
+div.innerHTML='<button onclick="crearCobrador()" style="width:100%;padding:14px;font-size:17px">Crear cobrador</button>';
+document.body.appendChild(div);
+},1000);
+</script></body></html>
