@@ -169,16 +169,19 @@ cargar();
 </script>
 <script>
 async function crearCobrador(){
+try{
 let nombre=prompt("Nombre del cobrador, ej: Juan Ruta 1");if(!nombre)return;
 let cuenta=prompt("Nombre de cuenta, sin espacios, ej: ruta1");if(!cuenta)return;
-let clave=prompt("Contraseña que le vas a dar, mínimo 6 letras o números");if(!clave)return;
+let clave=prompt("Contraseña, mínimo 6");if(!clave)return;
+alert("Enviando...");
 let r=await fetch(U+"/functions/v1/Crear-cobrador",{method:"POST",
 headers:{...H,"Content-Type":"application/json"},
 body:JSON.stringify({nombre:nombre,cuenta:cuenta,clave:clave})});
-let d=await r.json();
-if(!r.ok)return alert("No se pudo: "+(d.error||r.status));
-alert("Cobrador creado\nCuenta: "+cuenta+"\nContraseña: "+clave);
-cargar()}
+let t=await r.text();
+alert("Respuesta "+r.status+": "+t);
+cargar();
+}catch(e){alert("Error: "+e.message)}
+}
 setInterval(()=>{
 if(document.getElementById("panelAdmin"))return;
 let div=document.createElement("div");div.id="panelAdmin";
