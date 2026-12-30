@@ -167,6 +167,7 @@ $("gcon").value="";$("gmon").value="";cargar()}
 async function borrarGasto(id){if(confirm("¿Borrar este gasto?")){await del("gastos",id);cargar()}}
 cargar();
 </script>
+  <script>
 async function crearCobrador(){
 let nombre=prompt("Nombre del cobrador, ej: Juan Ruta 1");if(!nombre)return;
 let cuenta=prompt("Nombre de cuenta, sin espacios, ej: ruta1");if(!cuenta)return;
