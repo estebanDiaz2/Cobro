@@ -27,3 +27,4 @@ small{color:#666}
 </div>
 
 <div
+  async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
