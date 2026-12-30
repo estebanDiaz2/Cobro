@@ -1,3 +1,32 @@
 insert into cobradores (nombre, ruta)
 values ('Esteban Díaz', 'Varios lugares')
 returning *;
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cobro</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:16px}
+h1{color:#14532d} .card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
+input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
+button{background:#16a34a;color:#fff;border:0;font-weight:bold}
+.item{border-bottom:1px solid #eee;padding:10px 0}
+small{color:#666}
+</style>
+</head>
+<body>
+<h1>💰 Cobro</h1>
+<div class="card"><b id="resumen">Cargando...</b></div>
+
+<div class="card">
+<h3>Nuevo cliente</h3>
+<input id="cn" placeholder="Nombre">
+<input id="cc" placeholder="Celular">
+<input id="cd" placeholder="Dirección">
+<input id="cneg" placeholder="Negocio">
+<button onclick="addCliente()">Guardar cliente</button>
+</div>
+
+<div
