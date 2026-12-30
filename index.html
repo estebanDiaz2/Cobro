@@ -9,38 +9,55 @@ body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:16px}
 h1{color:#14532d}.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
 input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
 button{background:#16a34a;color:#fff;border:0;font-weight:bold}
-.item{border-bottom:1px solid #eee;padding:10px 0}small{color:#666}
+.azul{background:#2563eb}.item{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin:10px 0}
+small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
 </style>
 </head>
 <body>
 <h1>💰 Cobro</h1>
 <div class="card"><b id="resumen">Cargando...</b></div>
+
 <div class="card">
-<h3>Nuevo cliente</h3>
-<input id="cn" placeholder="Nombre">
+<h3>➕ Nuevo cliente y préstamo</h3>
+<input id="cn" placeholder="Nombre del cliente">
 <input id="cc" placeholder="Celular">
 <input id="cd" placeholder="Dirección">
 <input id="cneg" placeholder="Negocio">
-<button onclick="addCliente()">Guardar cliente</button>
-</div>
-<div class="card">
-<h3>Nuevo préstamo</h3>
-<select id="pcliente"></select>
-<input id="pmonto" type="number" placeholder="Monto prestado">
+<hr>
+<input id="pmonto" type="number" placeholder="Capital que le prestas">
 <input id="pinteres" type="number" placeholder="Interés %">
 <input id="pcuotas" type="number" placeholder="Número de cuotas">
 <select id="pfrec">
-<option value="diario">Diario</option>
-<option value="semanal">Semanal</option>
-<option value="quincenal">Quincenal</option>
-<option value="mensual">Mensual</option>
+<option value="diario">Paga diario</option>
+<option value="semanal">Paga semanal</option>
+<option value="quincenal">Paga quincenal</option>
+<option value="mensual">Paga mensual</option>
 </select>
-<button onclick="addPrestamo()">Guardar préstamo</button>
+<button onclick="nuevoTodo()">Guardar cliente y préstamo</button>
 </div>
+
 <div class="card">
-<h3>Préstamos</h3>
+<h3>🔁 Prestarle otra vez a un cliente</h3>
+<input id="buscar" placeholder="Buscar por nombre, celular o negocio" oninput="llenarClientes()">
+<select id="pcliente"></select>
+<input id="pmonto2" type="number" placeholder="Capital que le prestas">
+<input id="pinteres2" type="number" placeholder="Interés %">
+<input id="pcuotas2" type="number" placeholder="Número de cuotas">
+<select id="pfrec2">
+<option value="diario">Paga diario</option>
+<option value="semanal">Paga semanal</option>
+<option value="quincenal">Paga quincenal</option>
+<option value="mensual">Paga mensual</option>
+</select>
+<button class="azul" onclick="represtar()">Guardar nuevo préstamo</button>
+</div>
+
+<div class="card">
+<h3>📋 Préstamos activos</h3>
+<input id="buscarLista" placeholder="Buscar en la lista" oninput="pintar()">
 <div id="lista"></div>
 </div>
+
 <script>
 const URL_SB="https://wyjagoridtsuwhujcvrk.supabase.co";
 const KEY="sb_publishable_V__vkkdW14aPHFgiN2tP7g_xOjBUOL4";
@@ -50,6 +67,27 @@ const $=id=>document.getElementById(id);
 const plata=n=>"$"+Number(n||0).toLocaleString("es-CO");
 async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
 async function post(t,d){let r=await fetch(URL_SB+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)});let x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x;}
+
+function llenarClientes(){
+let q=($("buscar").value||"").toLowerCase();
+let f=clientes.filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
+$("pcliente").innerHTML=f.map(c=>`<option value="${c.id}">${c.nombre} · ${c.celular||"sin celular"} · ${c.negocio||"sin negocio"}</option>`).join("")||"<option value=''>No se encontró</option>";
+}
+
+function pintar(){
+let total=prestamos.reduce((s,p)=>s+ +p.total,0);
+let cobrado=pagos.reduce((s,p)=>s+ +p.monto,0);
+$("resumen").innerHTML=`Clientes: ${clientes.length}<br>Total a cobrar: ${plata(total)}<br>Cobrado: ${plata(cobrado)}<br>Saldo pendiente: ${plata(total-cobrado)}`;
+let q=($("buscarLista").value||"").toLowerCase();
+$("lista").innerHTML=prestamos.map(p=>{
+let cli=clientes.find(c=>c.id==p.cliente_id)||{};
+if(!((cli.nombre||"")+" "+(cli.celular||"")+" "+(cli.negocio||"")).toLowerCase().includes(q))return "";
+let pag=pagos.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);
+let saldo=p.total-pag;
+return `<div class="item"><b>${cli.nombre||"Cliente"}</b><br><small>${cli.celular||""} · ${cli.negocio||""} · ${cli.direccion||""}</small><br>Prestó: ${plata(p.monto)} · Total a pagar: ${plata(p.total)}<br>Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia} (${p.cuotas} cuotas)<br>Ya pagó: ${plata(pag)}<br><span class="saldo">Debe: ${plata(saldo)}</span>${saldo>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>`:"<br>✅ Pagado completo"}</div>`;
+}).join("")||"Sin préstamos";
+}
+
 async function cargar(){
 let cobs=await get("cobradores");
 if(!cobs.length)cobs=await post("cobradores",{nombre:"Esteban Díaz",ruta:"Varios lugares"});
@@ -57,28 +95,31 @@ cobrador=cobs[0];
 clientes=await get("clientes");
 prestamos=await get("prestamos");
 pagos=await get("pagos");
-$("pcliente").innerHTML=clientes.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join("")||"<option>Primero crea un cliente</option>";
-let prestado=prestamos.reduce((s,p)=>s+ +p.total,0);
-let cobrado=pagos.reduce((s,p)=>s+ +p.monto,0);
-$("resumen").innerHTML=`Cobrador: ${cobrador.nombre}<br>Clientes: ${clientes.length}<br>Total a cobrar: ${plata(prestado)}<br>Cobrado: ${plata(cobrado)}<br>Saldo: ${plata(prestado-cobrado)}`;
-$("lista").innerHTML=prestamos.map(p=>{
-let cli=clientes.find(c=>c.id==p.cliente_id);
-let pag=pagos.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);
-return `<div class="item"><b>${cli?cli.nombre:"Cliente"}</b><br>Total: ${plata(p.total)} · Cuota: ${plata(p.valor_cuota)} ${p.frecuencia}<br><small>Pagado: ${plata(pag)} · Saldo: ${plata(p.total-pag)}</small><br><button onclick="pagar('${p.id}',${p.valor_cuota})">Registrar cuota ${plata(p.valor_cuota)}</button></div>`;
-}).join("")||"Sin préstamos todavía";
+llenarClientes();pintar();
 }
-async function addCliente(){
+
+async function guardarPrestamo(clienteId,monto,interes,cuotas,frec){
+let total=monto+(monto*interes/100);
+await post("prestamos",{cliente_id:clienteId,cobrador_id:cobrador.id,monto:monto,interes:interes,total:total,cuotas:cuotas,valor_cuota:Math.round(total/cuotas),frecuencia:frec,fecha_inicio:new Date().toISOString().slice(0,10)});
+}
+
+async function nuevoTodo(){
 if(!$("cn").value)return alert("Escribe el nombre");
-await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,negocio:$("cneg").value,cobrador_id:cobrador.id});
-alert("Cliente guardado");cargar();
+if(!$("pmonto").value||!$("pcuotas").value)return alert("Falta el capital o las cuotas");
+let c=await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,negocio:$("cneg").value,cobrador_id:cobrador.id});
+await guardarPrestamo(c[0].id,+$("pmonto").value,+$("pinteres").value,+$("pcuotas").value,$("pfrec").value);
+["cn","cc","cd","cneg","pmonto","pinteres","pcuotas"].forEach(i=>$(i).value="");
+alert("Guardado ✅");cargar();
 }
-async function addPrestamo(){
-let m=+$("pmonto").value,i=+$("pinteres").value,cu=+$("pcuotas").value;
-if(!m||!cu)return alert("Falta monto o cuotas");
-let total=m+(m*i/100);
-await post("prestamos",{cliente_id:$("pcliente").value,cobrador_id:cobrador.id,monto:m,interes:i,total:total,cuotas:cu,valor_cuota:Math.round(total/cu),frecuencia:$("pfrec").value,fecha_inicio:new Date().toISOString().slice(0,10)});
-alert("Préstamo guardado");cargar();
+
+async function represtar(){
+if(!$("pcliente").value)return alert("Busca primero el cliente");
+if(!$("pmonto2").value||!$("pcuotas2").value)return alert("Falta el capital o las cuotas");
+await guardarPrestamo($("pcliente").value,+$("pmonto2").value,+$("pinteres2").value,+$("pcuotas2").value,$("pfrec2").value);
+["buscar","pmonto2","pinteres2","pcuotas2"].forEach(i=>$(i).value="");
+alert("Préstamo guardado ✅");cargar();
 }
+
 async function pagar(id,monto){
 if(!confirm("¿Registrar pago de "+plata(monto)+"?"))return;
 await post("pagos",{prestamo_id:id,cobrador_id:cobrador.id,monto:monto});
