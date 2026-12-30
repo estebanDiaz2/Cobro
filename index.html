@@ -25,6 +25,21 @@ small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
 <button class="menu" onclick="abrir('secLiq')">🧮 Liquidación de hoy ▾</button>
 <div class="card seccion" id="secLiq">
 <div id="panelLiq"></div>
+<hr>
+<b>🧾 Gastos de hoy</b>
+<select id="gcategoria">
+<option>Gasolina</option>
+<option>Comida</option>
+<option>Transporte</option>
+<option>Moto / arreglo</option>
+<option>Otro</option>
+</select>
+<input id="gconcepto" placeholder="¿En qué fue? Ej: gasolina de la moto">
+<input id="gmonto" type="number" placeholder="Cuánto gastaste">
+<button class="azul" onclick="addGasto()">Sumar gasto</button>
+<div id="listaGastos"></div>
+<hr>
+<div id="netoLiq"></div>
 <button onclick="liquidar()">Cerrar liquidación de hoy</button>
 <hr>
 <div id="listaLiq"></div>
@@ -75,22 +90,6 @@ small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
 <div class="card seccion" id="secLista">
 <input id="buscarLista" placeholder="Buscar en la lista" oninput="pintar()">
 <div id="lista"></div>
-</div>
-
-<button class="menu" onclick="abrir('secGastos')">🧾 Gastos ▾</button>
-<div class="card seccion" id="secGastos">
-<select id="gcategoria">
-<option>Gasolina</option>
-<option>Comida</option>
-<option>Transporte</option>
-<option>Moto / arreglo</option>
-<option>Otro</option>
-</select>
-<input id="gconcepto" placeholder="¿En qué fue? Ej: gasolina de la moto">
-<input id="gmonto" type="number" placeholder="Cuánto gastaste">
-<button onclick="addGasto()">Guardar gasto</button>
-<hr>
-<div id="listaGastos"></div>
 </div>
 
 <script>
@@ -162,8 +161,9 @@ $("panelLiq").innerHTML=`
 <b>Hoy ${hoy()}</b><br>
 Cobrado hoy: ${plata(h.cobrado)}<br>
 Prestado hoy: ${plata(h.prestado)}<br>
-Gastos hoy: ${plata(h.gastos)}<br>
-<span class="grande"><b>Neto de hoy: ${plata(netoHoy)}</b></span><br><hr>
+Gastos hoy: ${plata(h.gastos)}`;
+$("netoLiq").innerHTML=`
+<span class="grande"><b>Debes tener: ${plata(netoHoy)}</b></span><br><hr>
 Capital en la calle: ${plata(capitalCalle)}<br>
 Cartera por cobrar: ${plata(cartera)}<br>
 Ganancia ya cobrada: ${plata(gananciaCobrada)}<br>
@@ -187,9 +187,9 @@ let pag=pagos.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);
 let saldo=p.total-pag;
 return `<div class="item"><b>${cli.nombre}</b><br><small>${cli.celular||""} · ${cli.negocio||""} · ${cli.direccion||""}</small><br>Prestó: ${plata(p.monto)} · Total a pagar: ${plata(p.total)}<br>Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia} (${p.cuotas} cuotas)<br>Ya pagó: ${plata(pag)}<br><span class="saldo">Debe: ${plata(saldo)}</span>${saldo>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>`:"<br>✅ Pagado completo"}</div>`;
 })).join("")||"Sin préstamos";
-$("listaGastos").innerHTML=[...gastos].reverse().map(g=>`
-<div class="item"><b>${g.categoria||"Gasto"}</b> · ${plata(g.monto)}<br><small>${g.concepto||""} · ${new Date(g.creado).toLocaleDateString("es-CO")}</small>
-<button class="rojo" onclick="borrarGasto('${g.id}')">Borrar gasto</button></div>`).join("")||"Sin gastos todavía";
+$("listaGastos").innerHTML=gastos.filter(g=>esHoy(g.creado)).reverse().map(g=>`
+<div class="item"><b>${g.categoria||"Gasto"}</b> · ${plata(g.monto)}<br><small>${g.concepto||""}</small>
+<button class="rojo" onclick="borrarGasto('${g.id}')">Borrar gasto</button></div>`).join("")||"<small>Sin gastos hoy</small>";
 }
 async function cargar(){
 let cobs=await get("cobradores");
@@ -206,7 +206,7 @@ async function liquidar(){
 let h=cuentasHoy();
 let neto=h.cobrado-h.gastos-h.prestado;
 if(liquidaciones.some(l=>l.fecha==hoy())&&!confirm("Ya liquidaste hoy. ¿Cerrar otra vez?"))return;
-if(!confirm("¿Cerrar el día con neto de "+plata(neto)+"?"))return;
+if(!confirm("¿Cerrar el día? Debes tener "+plata(neto)))return;
 await post("liquidaciones",{cobrador_id:cobrador.id,fecha:hoy(),cobrado:h.cobrado,prestado:h.prestado,gastos:h.gastos,entregado:neto});
 alert("Liquidación guardada ✅");cargar();
 }
@@ -238,7 +238,7 @@ async function addGasto(){
 if(!$("gmonto").value)return alert("Escribe cuánto gastaste");
 await post("gastos",{cobrador_id:cobrador.id,categoria:$("gcategoria").value,concepto:$("gconcepto").value,monto:+$("gmonto").value});
 $("gconcepto").value="";$("gmonto").value="";
-alert("Gasto guardado ✅");cargar();
+cargar();
 }
 async function borrarGasto(id){
 if(!confirm("¿Borrar este gasto?"))return;
