@@ -1,284 +1,4 @@
-[30/12, 5:48 a.m.] 3206920509: <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cobro</title>
-<style>
-body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:16px}
-h1{color:#14532d}.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
-input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
-button{background:#16a34a;color:#fff;border:0;font-weight:bold}
-.azul{background:#2563eb}.rojo{background:#b91c1c}.item{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin:10px 0}
-small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
-.fila{display:flex;gap:8px;align-items:center}.fila .info{flex:1}
-.flecha{width:52px;padding:10px;font-size:20px;background:#374151}
-.num{background:#14532d;color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:bold;flex:none}
-.menu{background:#14532d;text-align:left;font-size:18px;padding:16px}
-.seccion{display:none}.grande{font-size:22px;color:#14532d}
-.mora{background:#b91c1c;color:#fff;padding:3px 8px;border-radius:8px;font-weight:bold}
-.hoy{background:#16a34a;color:#fff;padding:3px 8px;border-radius:8px;font-weight:bold}
-</style>
-</head>
-<body>
-<h1>💰 Cobro</h1>
-<div class="card"><b id="resumen">Cargando...</b></div>
-
-<button class="menu" onclick="abrir('secLiq')">🧮 Liquidación de hoy ▾</button>
-<div class="card seccion" id="secLiq">
-<div id="panelLiq"></div>
-<hr>
-<b>🧾 Gastos de hoy</b>
-<select id="gcategoria">
-<option>Gasolina</option><option>Comida</option><option>Transporte</option>
-<option>Moto / arreglo</option><option>Otro</option>
-</select>
-<input id="gconcepto" placeholder="¿En qué fue? Ej: gasolina de la moto">
-<input id="gmonto" type="number" placeholder="Cuánto gastaste">
-<button class="azul" onclick="addGasto()">Sumar gasto</button>
-<div id="listaGastos"></div>
-<hr>
-<div id="netoLiq"></div>
-<button onclick="liquidar()">Cerrar liquidación de hoy</button>
-<hr>
-<div id="listaLiq"></div>
-</div>
-
-<button class="menu" onclick="abrir('secRuta')">🛣️ Ruta de hoy ▾</button>
-<div class="card seccion" id="secRuta">
-<small>Solo salen los diarios, los que les toca hoy y los que están en mora.</small>
-<div id="ruta"></div>
-</div>
-
-<button class="menu" onclick="abrir('secNuevo')">➕ Crear crédito ▾</button>
-<div class="card seccion" id="secNuevo">
-<input id="cn" placeholder="Nombre del cliente">
-<input id="cc" placeholder="Celular">
-<input id="cd" placeholder="Dirección">
-<input id="cneg" placeholder="Negocio">
-<hr>
-<input id="pmonto" type="number" placeholder="Capital que le prestas">
-<input id="pinteres" type="number" placeholder="Interés %">
-<input id="pcuotas" type="number" placeholder="Número de cuotas">
-<select id="pfrec">
-<option value="diario">Paga diario</option>
-<option value="semanal">Paga semanal</option>
-<option value="quincenal">Paga quincenal</option>
-<option value="mensual">Paga mensual</option>
-</select>
-<small>¿Qué día le cobras? (si es semanal)</small>
-<select id="pdia">
-<option value="1">Lunes</option><option value="2">Martes</option>
-<option value="3">Miércoles</option><option value="4">Jueves</option>
-<option value="5">Viernes</option><option value="6">Sábado</option>
-<option value="7">Domingo</option>
-</select>
-<button onclick="nuevoTodo()">Guardar cliente y préstamo</button>
-</div>
-
-<button class="menu" onclick="abrir('secRe')">🔁 Prestarle otra vez ▾</button>
-<div class="card seccion" id="secRe">
-<input id="buscar" placeholder="Buscar por nombre, celular o negocio" oninput="llenarClientes()">
-<select id="pcliente"></select>
-<input id="pmonto2" type="number" placeholder="Capital que le prestas">
-<input id="pinteres2" type="number" placeholder="Interés %">
-<input id="pcuotas2" type="number" placeholder="Número de cuotas">
-<select id="pfrec2">
-<option value="diario">Paga diario</option>
-<option value="semanal">Paga semanal</option>
-<option value="quincenal">Paga quincenal</option>
-<option value="mensual">Paga mensual</option>
-</select>
-<small>¿Qué día le cobras? (si es semanal)</small>
-<select id="pdia2">
-<option value="1">Lunes</option><option value="2">Martes</option>
-<option value="3">Miércoles</option><option value="4">Jueves</option>
-<option value="5">Viernes</option><option value="6">Sábado</option>
-<option value="7">Domingo</option>
-</select>
-<button class="azul" onclick="represtar()">Guardar nuevo préstamo</button>
-</div>
-
-<button class="menu" onclick="abrir('secLista')">📋 Préstamos ▾</button>
-<div class="card seccion" id="secLista">
-<input id="buscarLista" placeholder="Buscar en la lista" oninput="pintar()">
-<div id="lista"></div>
-</div>
-
-<script>
-const URL_SB="https://wyjagoridtsuwhujcvrk.supabase.co";
-const KEY="sb_publishable_V__vkkdW14aPHFgiN2tP7g_xOjBUOL4";
-const DIAS=["","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
-let cobrador=null,clientes=[],prestamos=[],pagos=[],gastos=[],liquidaciones=[];
-const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=representation"};
-const $=id=>document.getElementById(id);
-const plata=n=>"$"+Math.round(Number(n||0)).toLocaleString("es-CO");
-const hoy=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Bogota"});
-const esHoy=f=>f&&new Date(f).toLocaleDateString("en-CA",{timeZone:"America/Bogota"})==hoy();
-const fechaDe=s=>new Date((s||hoy()).slice(0,10)+"T12:00:00");
-const diaSemana=f=>(fechaDe(f).getDay()+6)%7+1;
-function abrir(id){
-let estaba=$(id).style.display=="block";
-document.querySelectorAll(".seccion").forEach(s=>s.style.display="none");
-if(!estaba)$(id).style.display="block";
-}
-async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
-async function post(t,d){let r=await fetch(URL_SB+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)});let x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x;}
-async function patch(t,id,d){await fetch(URL_SB+"/rest/v1/"+t+"?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(d)});}
-async function borrar(t,id){await fetch(URL_SB+"/rest/v1/"+t+"?id=eq."+id,{method:"DELETE",headers:H});}
-function ordenados(){return [...clientes].sort((a,b)=>(a.orden||0)-(b.orden||0));}
-function pagado(p){return pagos.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);}
-function vencidas(p){
-let ini=fechaDe(p.fecha_inicio),fin=fechaDe(hoy());
-if(fin<ini)return 0;
-let dias=Math.floor((fin-ini)/86400000);
-if(p.frecuencia=="diario")return dias;
-if(p.frecuencia=="quincenal")return Math.floor(dias/15);
-if(p.frecuencia=="mensual")return Math.floor(dias/30);
-let n=0,d=new Date(ini);
-while(d<=fin){
-if((d.getDay()+6)%7+1==+p.dia_cobro&&d>ini)n++;
-d.setDate(d.getDate()+1);
-}
-return n;
-}
-function mora(p){
-let esperado=Math.min(p.total,vencidas(p)*p.valor_cuota);
-return Math.max(0,esperado-pagado(p));
-}
-function tocaHoy(p){
-if(p.total-pagado(p)<=0)return false;
-if(mora(p)>0)return true;
-if(p.frecuencia=="diario")return true;
-if(p.frecuencia=="semanal")return +p.dia_cobro==diaSemana(hoy());
-return false;
-}
-function cuentasHoy(){
-return {
-cobrado:pagos.filter(p=>esHoy(p.creado)).reduce((s,p)=>s+ +p.monto,0),
-prestado:prestamos.filter(p=>esHoy(p.creado)||p.fecha_inicio==hoy()).reduce((s,p)=>s+ +p.monto,0),
-gastos:gastos.filter(g=>esHoy(g.creado)).reduce((s,g)=>s+ +g.monto,0)
-};
-}
-async function mover(id,dir){
-let lista=ordenados();
-let i=lista.findIndex(c=>c.id==id),j=i+dir;
-if(j<0||j>=lista.length)return;
-[lista[i],lista[j]]=[lista[j],lista[i]];
-for(let k=0;k<lista.length;k++){lista[k].orden=k+1;await patch("clientes",lista[k].id,{orden:k+1});}
-clientes=lista;pintar();
-}
-function llenarClientes(){
-let q=($("buscar").value||"").toLowerCase();
-let f=ordenados().filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
-$("pcliente").innerHTML=f.map(c=>`<option value="${c.id}">${c.nombre} · ${c.celular||"sin celular"} · ${c.negocio||"sin negocio"}</option>`).join("")||"<option value=''>No se encontró</option>";
-}
-function pintar(){
-let total=prestamos.reduce((s,p)=>s+ +p.total,0);
-let cobrado=pagos.reduce((s,p)=>s+ +p.monto,0);
-let capital=prestamos.reduce((s,p)=>s+ +p.monto,0);
-let tg=gastos.reduce((s,g)=>s+ +g.monto,0);
-let cartera=total-cobrado;
-let capitalCalle=prestamos.reduce((s,p)=>s+(p.total-pagado(p))*(p.monto/p.total),0);
-let gananciaCobrada=pagos.reduce((s,x)=>{
-let p=prestamos.find(y=>y.id==x.prestamo_id);
-return p?s+ +x.monto*((p.total-p.monto)/p.total):s;
-},0);
-let enMora=prestamos.filter(p=>mora(p)>0).length;
-$("resumen").innerHTML=`Clientes: ${clientes.length} · En mora: ${enMora}<br>Capital prestado: ${plata(capital)}<br>Cartera por cobrar: ${plata(cartera)}<br>Cobrado total: ${plata(cobrado)}<br>Gastos totales: ${plata(tg)}`;
-let h=cuentasHoy();
-let netoHoy=h.cobrado-h.gastos-h.prestado;
-let base=+((cobrador&&cobrador.base)||0);
-let entregado=liquidaciones.reduce((s,l)=>s+ +l.entregado,0);
-let caja=base+cobrado-capital-tg-entregado;
-$("panelLiq").innerHTML=`<b>Hoy ${hoy()} (${DIAS[diaSemana(hoy())]})</b><br>Cobrado hoy: ${plata(h.cobrado)}<br>Prestado hoy: ${plata(h.prestado)}<br>Gastos hoy: ${plata(h.gastos)}`;
-$("netoLiq").innerHTML=`<span class="grande"><b>Debes tener: ${plata(netoHoy)}</b></span><br><hr>Capital en la calle: ${plata(capitalCalle)}<br>Cartera por cobrar: ${plata(cartera)}<br>Ganancia ya cobrada: ${plata(gananciaCobrada)}<br>${base>0?`Base: ${plata(base)}<br><b>Caja que debe tener: ${plata(caja)}</b>`:"<small>Sin base: cuentas del dueño</small>"}`;
-$("listaLiq").innerHTML=[...liquidaciones].reverse().slice(0,10).map(l=>`<div class="item"><b>${l.fecha}</b><br><small>Cobrado ${plata(l.cobrado)} · Prestado ${plata(l.prestado)} · Gastos ${plata(l.gastos)}</small><br>Entregado: <b>${plata(l.entregado)}</b></div>`).join("")||"Sin liquidaciones todavía";
-let rutaItems=[];
-ordenados().forEach(cli=>{
-prestamos.filter(p=>p.cliente_id==cli.id&&tocaHoy(p)).forEach(p=>rutaItems.push({cli,p}));
-});
-$("ruta").innerHTML=rutaItems.map(({cli,p},i)=>{
-let m=mora(p),saldo=p.total-pagado(p);
-return `<div class="item fila">
-<div class="num">${i+1}</div>
-<div class="info"><b>${cli.nombre}</b> ${m>0?`<span class="mora">MORA ${plata(m)}</span>`:`<span class="hoy">HOY</span>`}<br>
-<small>${cli.negocio||""} · ${cli.direccion||""}</small><br>
-Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia}${p.frecuencia=="semanal"?" · "+DIAS[p.dia_cobro]:""}<br>
-Debe en total: <b>${plata(saldo)}</b>
-<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>
-</div>
-<div>
-<button class="flecha" onclick="mover('${cli.id}',-1)">⬆️</button>
-<button class="flecha" onclick="mover('${cli.id}',1)">⬇️</button>
-</div></div>`;
-}).join("")||"Hoy no toca cobrarle a nadie 🎉";
-let q=($("buscarLista").value||"").toLowerCase();
-$("lista").innerHTML=ordenados().flatMap(cli=>
-prestamos.filter(p=>p.cliente_id==cli.id).map(p=>{
-if(!((cli.nombre||"")+" "+(cli.celular||"")+" "+(cli.negocio||"")).toLowerCase().includes(q))return "";
-let pag=pagado(p),saldo=p.total-pag,m=mora(p);
-return `<div class="item"><b>${cli.nombre}</b> ${m>0?`<span class="mora">MORA ${plata(m)}</span>`:""}<br><small>${cli.celular||""} · ${cli.negocio||""} · ${cli.direccion||""}</small><br>Prestó: ${plata(p.monto)} · Total a pagar: ${plata(p.total)}<br>Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia}${p.frecuencia=="semanal"?" los "+DIAS[p.dia_cobro]:""} (${p.cuotas} cuotas)<br>Ya pagó: ${plata(pag)}<br><span class="saldo">Debe: ${plata(saldo)}</span>${saldo>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>`:"<br>✅ Pagado completo"}</div>`;
-})).join("")||"Sin préstamos";
-$("listaGastos").innerHTML=gastos.filter(g=>esHoy(g.creado)).reverse().map(g=>`<div class="item"><b>${g.categoria||"Gasto"}</b> · ${plata(g.monto)}<br><small>${g.concepto||""}</small><button class="rojo" onclick="borrarGasto('${g.id}')">Borrar gasto</button></div>`).join("")||"<small>Sin gastos hoy</small>";
-}
-async function cargar(){
-let cobs=await get("cobradores");
-if(!cobs.length)cobs=await post("cobradores",{nombre:"Esteban Díaz",ruta:"Varios lugares"});
-cobrador=cobs[0];
-clientes=await get("clientes");
-prestamos=await get("prestamos");
-pagos=await get("pagos");
-gastos=await get("gastos");
-liquidaciones=await get("liquidaciones");
-llenarClientes();pintar();
-}
-async function liquidar(){
-let h=cuentasHoy(),neto=h.cobrado-h.gastos-h.prestado;
-if(liquidaciones.some(l=>l.fecha==hoy())&&!confirm("Ya liquidaste hoy. ¿Cerrar otra vez?"))return;
-if(!confirm("¿Cerrar el día? Debes tener "+plata(neto)))return;
-await post("liquidaciones",{cobrador_id:cobrador.id,fecha:hoy(),cobrado:h.cobrado,prestado:h.prestado,gastos:h.gastos,entregado:neto});
-alert("Liquidación guardada ✅");cargar();
-}
-async function guardarPrestamo(clienteId,monto,interes,cuotas,frec,dia){
-let total=monto+(monto*interes/100);
-await post("prestamos",{cliente_id:clienteId,cobrador_id:cobrador.id,monto:monto,interes:interes,total:total,cuotas:cuotas,valor_cuota:Math.round(total/cuotas),frecuencia:frec,dia_cobro:+dia,fecha_inicio:hoy()});
-}
-async function nuevoTodo(){
-if(!$("cn").value)return alert("Escribe el nombre");
-if(!$("pmonto").value||!$("pcuotas").value)return alert("Falta el capital o las cuotas");
-let c=await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,negocio:$("cneg").value,cobrador_id:cobrador.id,orden:clientes.length+1});
-await guardarPrestamo(c[0].id,+$("pmonto").value,+$("pinteres").value,+$("pcuotas").value,$("pfrec").value,$("pdia").value);
-["cn","cc","cd","cneg","pmonto","pinteres","pcuotas"].forEach(i=>$(i).value="");
-alert("Guardado ✅");cargar();
-}
-async function represtar(){
-if(!$("pcliente").value)return alert("Busca primero el cliente");
-if(!$("pmonto2").value||!$("pcuotas2").value)return alert("Falta el capital o las cuotas");
-await guardarPrestamo($("pcliente").value,+$("pmonto2").value,+$("pinteres2").value,+$("pcuotas2").value,$("pfrec2").value,$("pdia2").value);
-["buscar","pmonto2","pinteres2","pcuotas2"].forEach(i=>$(i).value="");
-alert("Préstamo guardado ✅");cargar();
-}
-async function pagar(id,monto){
-if(!confirm("¿Registrar pago de "+plata(monto)+"?"))return;
-await post("pagos",{prestamo_id:id,cobrador_id:cobrador.id,monto:monto});
-cargar();
-}
-async function addGasto(){
-if(!$("gmonto").value)return alert("Escribe cuánto gastaste");
-await post("gastos",{cobrador_id:cobrador.id,categoria:$("gcategoria").value,concepto:$("gconcepto").value,monto:+$("gmonto").value});
-$("gconcepto").value="";$("gmonto").value="";
-cargar();
-}
-async function borrarGasto(id){
-if(!confirm("¿Borrar este gasto?"))return;
-await borrar("gastos",id);cargar();
-}
-cargar();
-</script>
-</body>
-</html>
-[30/12, 5:54 a.m.] 3206920509: <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Cobro</title>
 <style>
 body{font-family:Arial;background:#f4f6f8;margin:0;padding:16px}h1{color:#14532d}
@@ -292,13 +12,23 @@ button{background:#16a34a;color:#fff;border:0;font-weight:bold}.azul{background:
 .grande{font-size:22px;color:#14532d}.mora{background:#b91c1c;color:#fff;padding:3px 8px;border-radius:8px}
 .hoy{background:#16a34a;color:#fff;padding:3px 8px;border-radius:8px}
 </style></head><body>
-<h1>💰 Cobro</h1><div class="card"><b id="resumen">Cargando...</b></div>
+<h1>💰 Cobro</h1>
+<div class="card" id="login">
+<b>🔐 Iniciar sesión</b>
+<input id="email" type="email" placeholder="Usuario, ej: ruta1@cobro.local" autocomplete="username">
+<input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
+<button onclick="entrar()">Entrar</button>
+</div>
+<div id="main" style="display:none">
+<div class="card"><b id="quien"></b><br><b id="resumen">Cargando...</b>
+<button class="rojo" onclick="salir()">Cerrar sesión</button></div>
 <div id="app"></div>
+</div>
 <script>
 const U="https://wyjagoridtsuwhujcvrk.supabase.co",K="sb_publishable_V__vkkdW14aPHFgiN2tP7g_xOjBUOL4";
 const DIAS=["","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
-let cob=null,cli=[],pre=[],pag=[],gas=[],liq=[];
-const H={apikey:K,Authorization:"Bearer "+K,"Content-Type":"application/json",Prefer:"return=representation"};
+let cob=null,cli=[],pre=[],pag=[],gas=[],liq=[],token=localStorage.getItem("token")||"";
+let H={apikey:K,Authorization:"Bearer "+(token||K),"Content-Type":"application/json",Prefer:"return=representation"};
 const $=i=>document.getElementById(i),pl=n=>"$"+Math.round(+n||0).toLocaleString("es-CO");
 const hoy=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Bogota"});
 const esHoy=f=>f&&new Date(f).toLocaleDateString("en-CA",{timeZone:"America/Bogota"})==hoy();
@@ -328,7 +58,16 @@ $("app").innerHTML=`
 <button class="menu" onclick="abrir('sLista')">📋 Préstamos ▾</button>
 <div class="card sec" id="sLista"><input id="bl" placeholder="Buscar en la lista" oninput="pintar()"><div id="lista"></div></div>`;
 function abrir(id){let e=$(id).style.display=="block";document.querySelectorAll(".sec").forEach(s=>s.style.display="none");if(!e)$(id).style.display="block"}
-  async function get(t){return (await fetch(U+"/rest/v1/"+t+"?select=*",{headers:H})).json()}
+  async function entrar(){
+let r=await fetch(U+"/auth/v1/token?grant_type=password",{method:"POST",
+headers:{apikey:K,"Content-Type":"application/json"},
+body:JSON.stringify({email:$("email").value.trim(),password:$("pass").value})});
+let x=await r.json();
+if(!r.ok)return alert("Usuario o contraseña incorrectos");
+token=x.access_token;localStorage.setItem("token",token);
+H.Authorization="Bearer "+token;cargar()}
+function salir(){localStorage.removeItem("token");location.reload()}
+async function get(t){return (await fetch(U+"/rest/v1/"+t+"?select=*",{headers:H})).json()}
 async function post(t,d){let r=await fetch(U+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)}),x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x}
 async function patch(t,id,d){await fetch(U+"/rest/v1/"+t+"?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(d)})}
 async function del(t,id){await fetch(U+"/rest/v1/"+t+"?id=eq."+id,{method:"DELETE",headers:H})}
@@ -355,7 +94,7 @@ for(let k=0;k<l.length;k++){l[k].orden=k+1;await patch("clientes",l[k].id,{orden
 function llenar(){let q=($("buscar").value||"").toLowerCase();
 let f=ord().filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
 $("pcli").innerHTML=f.map(c=>`<option value="${c.id}">${c.nombre} · ${c.celular||""} · ${c.negocio||""}</option>`).join("")||"<option value=''>No se encontró</option>"}
-function pintar(){
+  function pintar(){
 let tot=pre.reduce((s,p)=>s+ +p.total,0),cobrado=pag.reduce((s,p)=>s+ +p.monto,0);
 let cap=pre.reduce((s,p)=>s+ +p.monto,0),tg=gas.reduce((s,g)=>s+ +g.monto,0),car=tot-cobrado;
 let calle=pre.reduce((s,p)=>s+(p.total-pagado(p))*(p.monto/p.total),0);
@@ -384,10 +123,26 @@ Prestó: ${pl(p.monto)} · Total: ${pl(p.total)}<br>Cuota: <b>${pl(p.valor_cuota
 Ya pagó: ${pl(pagado(p))}<br><span class="saldo">Debe: ${pl(sal)}</span>
 ${sal>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,sal)})">Registrar cuota ${pl(Math.min(p.valor_cuota,sal))}</button>`:"<br>✅ Pagado"}</div>`})).join("")||"Sin préstamos";
 $("lgas").innerHTML=gas.filter(g=>esHoy(g.creado)).reverse().map(g=>`<div class="item"><b>${g.categoria||"Gasto"}</b> · ${pl(g.monto)}<br><small>${g.concepto||""}</small><button class="rojo" onclick="borrarGasto('${g.id}')">Borrar gasto</button></div>`).join("")||"<small>Sin gastos hoy</small>"}
-async function cargar(){let c=await get("cobradores");
-if(!c.length)c=await post("cobradores",{nombre:"Esteban Díaz",ruta:"Varios lugares"});
-cob=c[0];cli=await get("clientes");pre=await get("prestamos");pag=await get("pagos");
-gas=await get("gastos");liq=await get("liquidaciones");llenar();pintar()}
+  async function cargar(){
+if(!token)return;
+let r=await fetch(U+"/auth/v1/user",{headers:H});
+if(!r.ok){salir();return}
+let user=await r.json();
+let cobs=await get("cobradores");
+cob=cobs.find(c=>c.usuario==user.email);
+if(!cob)return alert("Este usuario no tiene ruta asignada: "+user.email);
+$("login").style.display="none";$("main").style.display="block";
+$("quien").textContent=(cob.rol=="admin"?"👑 Administrador: ":"🛣️ ")+cob.nombre;
+cli=await get("clientes");pre=await get("prestamos");pag=await get("pagos");
+gas=await get("gastos");liq=await get("liquidaciones");
+if(cob.rol!="admin"){
+cli=cli.filter(x=>x.cobrador_id==cob.id);
+pre=pre.filter(x=>x.cobrador_id==cob.id);
+pag=pag.filter(x=>x.cobrador_id==cob.id);
+gas=gas.filter(x=>x.cobrador_id==cob.id);
+liq=liq.filter(x=>x.cobrador_id==cob.id);
+}
+llenar();pintar()}
 async function liquidar(){let h=cuentas(),n=h.c-h.g-h.p;
 if(liq.some(l=>l.fecha==hoy())&&!confirm("Ya liquidaste hoy. ¿Otra vez?"))return;
 if(!confirm("¿Cerrar el día? Debes tener "+pl(n)))return;
