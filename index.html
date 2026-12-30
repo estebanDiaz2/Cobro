@@ -6,17 +6,15 @@
 <title>Cobro</title>
 <style>
 body{font-family:Arial,sans-serif;background:#f4f6f8;margin:0;padding:16px}
-h1{color:#14532d} .card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
+h1{color:#14532d}.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
 input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
 button{background:#16a34a;color:#fff;border:0;font-weight:bold}
-.item{border-bottom:1px solid #eee;padding:10px 0}
-small{color:#666}
+.item{border-bottom:1px solid #eee;padding:10px 0}small{color:#666}
 </style>
 </head>
 <body>
 <h1>💰 Cobro</h1>
 <div class="card"><b id="resumen">Cargando...</b></div>
-
 <div class="card">
 <h3>Nuevo cliente</h3>
 <input id="cn" placeholder="Nombre">
@@ -25,6 +23,68 @@ small{color:#666}
 <input id="cneg" placeholder="Negocio">
 <button onclick="addCliente()">Guardar cliente</button>
 </div>
-
-<div
-  async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
+<div class="card">
+<h3>Nuevo préstamo</h3>
+<select id="pcliente"></select>
+<input id="pmonto" type="number" placeholder="Monto prestado">
+<input id="pinteres" type="number" placeholder="Interés %">
+<input id="pcuotas" type="number" placeholder="Número de cuotas">
+<select id="pfrec">
+<option value="diario">Diario</option>
+<option value="semanal">Semanal</option>
+<option value="quincenal">Quincenal</option>
+<option value="mensual">Mensual</option>
+</select>
+<button onclick="addPrestamo()">Guardar préstamo</button>
+</div>
+<div class="card">
+<h3>Préstamos</h3>
+<div id="lista"></div>
+</div>
+<script>
+const URL_SB="https://wyjagoridtsuwhujcvrk.supabase.co";
+const KEY="sb_publishable_V__vkkdW14aPHFgiN2tP7g_xOjBUOL4";
+let cobrador=null,clientes=[],prestamos=[],pagos=[];
+const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=representation"};
+const $=id=>document.getElementById(id);
+const plata=n=>"$"+Number(n||0).toLocaleString("es-CO");
+async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
+async function post(t,d){let r=await fetch(URL_SB+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)});let x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x;}
+async function cargar(){
+let cobs=await get("cobradores");
+if(!cobs.length)cobs=await post("cobradores",{nombre:"Esteban Díaz",ruta:"Varios lugares"});
+cobrador=cobs[0];
+clientes=await get("clientes");
+prestamos=await get("prestamos");
+pagos=await get("pagos");
+$("pcliente").innerHTML=clientes.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join("")||"<option>Primero crea un cliente</option>";
+let prestado=prestamos.reduce((s,p)=>s+ +p.total,0);
+let cobrado=pagos.reduce((s,p)=>s+ +p.monto,0);
+$("resumen").innerHTML=`Cobrador: ${cobrador.nombre}<br>Clientes: ${clientes.length}<br>Total a cobrar: ${plata(prestado)}<br>Cobrado: ${plata(cobrado)}<br>Saldo: ${plata(prestado-cobrado)}`;
+$("lista").innerHTML=prestamos.map(p=>{
+let cli=clientes.find(c=>c.id==p.cliente_id);
+let pag=pagos.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);
+return `<div class="item"><b>${cli?cli.nombre:"Cliente"}</b><br>Total: ${plata(p.total)} · Cuota: ${plata(p.valor_cuota)} ${p.frecuencia}<br><small>Pagado: ${plata(pag)} · Saldo: ${plata(p.total-pag)}</small><br><button onclick="pagar('${p.id}',${p.valor_cuota})">Registrar cuota ${plata(p.valor_cuota)}</button></div>`;
+}).join("")||"Sin préstamos todavía";
+}
+async function addCliente(){
+if(!$("cn").value)return alert("Escribe el nombre");
+await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,negocio:$("cneg").value,cobrador_id:cobrador.id});
+alert("Cliente guardado");cargar();
+}
+async function addPrestamo(){
+let m=+$("pmonto").value,i=+$("pinteres").value,cu=+$("pcuotas").value;
+if(!m||!cu)return alert("Falta monto o cuotas");
+let total=m+(m*i/100);
+await post("prestamos",{cliente_id:$("pcliente").value,cobrador_id:cobrador.id,monto:m,interes:i,total:total,cuotas:cu,valor_cuota:Math.round(total/cu),frecuencia:$("pfrec").value,fecha_inicio:new Date().toISOString().slice(0,10)});
+alert("Préstamo guardado");cargar();
+}
+async function pagar(id,monto){
+if(!confirm("¿Registrar pago de "+plata(monto)+"?"))return;
+await post("pagos",{prestamo_id:id,cobrador_id:cobrador.id,monto:monto});
+cargar();
+}
+cargar();
+</script>
+</body>
+</html>
