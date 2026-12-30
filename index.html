@@ -14,20 +14,22 @@ small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
 .fila{display:flex;gap:8px;align-items:center}.fila .info{flex:1}
 .flecha{width:52px;padding:10px;font-size:20px;background:#374151}
 .num{background:#14532d;color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:bold;flex:none}
+.menu{background:#14532d;text-align:left;font-size:18px;padding:16px}
+.seccion{display:none}
 </style>
 </head>
 <body>
 <h1>💰 Cobro</h1>
 <div class="card"><b id="resumen">Cargando...</b></div>
 
-<div class="card">
-<h3>🛣️ Ruta de hoy</h3>
+<button class="menu" onclick="abrir('secRuta')">🛣️ Ruta ▾</button>
+<div class="card seccion" id="secRuta">
 <small>Usa las flechas para ponerlos en el orden en que los vas a visitar.</small>
 <div id="ruta"></div>
 </div>
 
-<div class="card">
-<h3>➕ Nuevo cliente y préstamo</h3>
+<button class="menu" onclick="abrir('secNuevo')">➕ Crear crédito ▾</button>
+<div class="card seccion" id="secNuevo">
 <input id="cn" placeholder="Nombre del cliente">
 <input id="cc" placeholder="Celular">
 <input id="cd" placeholder="Dirección">
@@ -45,8 +47,8 @@ small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
 <button onclick="nuevoTodo()">Guardar cliente y préstamo</button>
 </div>
 
-<div class="card">
-<h3>🔁 Prestarle otra vez a un cliente</h3>
+<button class="menu" onclick="abrir('secRe')">🔁 Prestarle otra vez ▾</button>
+<div class="card seccion" id="secRe">
 <input id="buscar" placeholder="Buscar por nombre, celular o negocio" oninput="llenarClientes()">
 <select id="pcliente"></select>
 <input id="pmonto2" type="number" placeholder="Capital que le prestas">
@@ -61,8 +63,8 @@ small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
 <button class="azul" onclick="represtar()">Guardar nuevo préstamo</button>
 </div>
 
-<div class="card">
-<h3>📋 Préstamos activos</h3>
+<button class="menu" onclick="abrir('secLista')">📋 Préstamos ▾</button>
+<div class="card seccion" id="secLista">
 <input id="buscarLista" placeholder="Buscar en la lista" oninput="pintar()">
 <div id="lista"></div>
 </div>
@@ -74,6 +76,13 @@ let cobrador=null,clientes=[],prestamos=[],pagos=[];
 const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=representation"};
 const $=id=>document.getElementById(id);
 const plata=n=>"$"+Number(n||0).toLocaleString("es-CO");
+
+function abrir(id){
+let estaba=$(id).style.display=="block";
+document.querySelectorAll(".seccion").forEach(s=>s.style.display="none");
+if(!estaba)$(id).style.display="block";
+}
+
 async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
 async function post(t,d){let r=await fetch(URL_SB+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)});let x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x;}
 async function patch(t,id,d){await fetch(URL_SB+"/rest/v1/"+t+"?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(d)});}
@@ -85,7 +94,6 @@ let tot=ps.reduce((s,p)=>s+ +p.total,0);
 let pag=pagos.filter(x=>ps.some(p=>p.id==x.prestamo_id)).reduce((s,x)=>s+ +x.monto,0);
 return tot-pag;
 }
-
 async function mover(id,dir){
 let lista=ordenados();
 let i=lista.findIndex(c=>c.id==id),j=i+dir;
@@ -94,18 +102,15 @@ if(j<0||j>=lista.length)return;
 for(let k=0;k<lista.length;k++){lista[k].orden=k+1;await patch("clientes",lista[k].id,{orden:k+1});}
 clientes=lista;pintar();
 }
-
 function llenarClientes(){
 let q=($("buscar").value||"").toLowerCase();
 let f=ordenados().filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
 $("pcliente").innerHTML=f.map(c=>`<option value="${c.id}">${c.nombre} · ${c.celular||"sin celular"} · ${c.negocio||"sin negocio"}</option>`).join("")||"<option value=''>No se encontró</option>";
 }
-
 function pintar(){
 let total=prestamos.reduce((s,p)=>s+ +p.total,0);
 let cobrado=pagos.reduce((s,p)=>s+ +p.monto,0);
 $("resumen").innerHTML=`Clientes: ${clientes.length}<br>Total a cobrar: ${plata(total)}<br>Cobrado: ${plata(cobrado)}<br>Saldo pendiente: ${plata(total-cobrado)}`;
-
 $("ruta").innerHTML=ordenados().map((c,i)=>`
 <div class="item fila">
 <div class="num">${i+1}</div>
@@ -115,7 +120,6 @@ $("ruta").innerHTML=ordenados().map((c,i)=>`
 <button class="flecha" onclick="mover('${c.id}',1)">⬇️</button>
 </div>
 </div>`).join("")||"Sin clientes todavía";
-
 let q=($("buscarLista").value||"").toLowerCase();
 $("lista").innerHTML=ordenados().flatMap(cli=>
 prestamos.filter(p=>p.cliente_id==cli.id).map(p=>{
@@ -125,7 +129,6 @@ let saldo=p.total-pag;
 return `<div class="item"><b>${cli.nombre}</b><br><small>${cli.celular||""} · ${cli.negocio||""} · ${cli.direccion||""}</small><br>Prestó: ${plata(p.monto)} · Total a pagar: ${plata(p.total)}<br>Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia} (${p.cuotas} cuotas)<br>Ya pagó: ${plata(pag)}<br><span class="saldo">Debe: ${plata(saldo)}</span>${saldo>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>`:"<br>✅ Pagado completo"}</div>`;
 })).join("")||"Sin préstamos";
 }
-
 async function cargar(){
 let cobs=await get("cobradores");
 if(!cobs.length)cobs=await post("cobradores",{nombre:"Esteban Díaz",ruta:"Varios lugares"});
@@ -135,12 +138,10 @@ prestamos=await get("prestamos");
 pagos=await get("pagos");
 llenarClientes();pintar();
 }
-
 async function guardarPrestamo(clienteId,monto,interes,cuotas,frec){
 let total=monto+(monto*interes/100);
 await post("prestamos",{cliente_id:clienteId,cobrador_id:cobrador.id,monto:monto,interes:interes,total:total,cuotas:cuotas,valor_cuota:Math.round(total/cuotas),frecuencia:frec,fecha_inicio:new Date().toISOString().slice(0,10)});
 }
-
 async function nuevoTodo(){
 if(!$("cn").value)return alert("Escribe el nombre");
 if(!$("pmonto").value||!$("pcuotas").value)return alert("Falta el capital o las cuotas");
@@ -149,7 +150,6 @@ await guardarPrestamo(c[0].id,+$("pmonto").value,+$("pinteres").value,+$("pcuota
 ["cn","cc","cd","cneg","pmonto","pinteres","pcuotas"].forEach(i=>$(i).value="");
 alert("Guardado ✅");cargar();
 }
-
 async function represtar(){
 if(!$("pcliente").value)return alert("Busca primero el cliente");
 if(!$("pmonto2").value||!$("pcuotas2").value)return alert("Falta el capital o las cuotas");
@@ -157,7 +157,6 @@ await guardarPrestamo($("pcliente").value,+$("pmonto2").value,+$("pinteres2").va
 ["buscar","pmonto2","pinteres2","pcuotas2"].forEach(i=>$(i).value="");
 alert("Préstamo guardado ✅");cargar();
 }
-
 async function pagar(id,monto){
 if(!confirm("¿Registrar pago de "+plata(monto)+"?"))return;
 await post("pagos",{prestamo_id:id,cobrador_id:cobrador.id,monto:monto});
