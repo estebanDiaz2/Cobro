@@ -183,9 +183,12 @@ cargar();
 }catch(e){alert("Error: "+e.message)}
 }
 setInterval(()=>{
-if(document.getElementById("panelAdmin"))return;
+let esAdmin=(typeof cob!="undefined"&&cob&&cob.rol=="administrador");
+let p=document.getElementById("panelAdmin");
+if(!esAdmin){if(p)p.remove();return}
+if(p)return;
 let div=document.createElement("div");div.id="panelAdmin";
-div.innerHTML='<button onclick="crearCobrador()" style="width:100%;padding:14px;font-size:17px">Crear cobrador</button>';
+div.innerHTML='<button onclick="crearCobrador()" style="position:fixed;bottom:80px;left:10px;right:10px;z-index:9999;padding:14px;font-size:17px;background:#16a34a;color:#fff;border:0;border-radius:10px">Crear cobrador</button>';
 document.body.appendChild(div);
 },1000);
 </script></body></html>
