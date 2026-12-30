@@ -11,11 +11,20 @@ input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;bord
 button{background:#16a34a;color:#fff;border:0;font-weight:bold}
 .azul{background:#2563eb}.item{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin:10px 0}
 small{color:#666}.saldo{font-size:20px;color:#b91c1c;font-weight:bold}
+.fila{display:flex;gap:8px;align-items:center}.fila .info{flex:1}
+.flecha{width:52px;padding:10px;font-size:20px;background:#374151}
+.num{background:#14532d;color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:bold;flex:none}
 </style>
 </head>
 <body>
 <h1>💰 Cobro</h1>
 <div class="card"><b id="resumen">Cargando...</b></div>
+
+<div class="card">
+<h3>🛣️ Ruta de hoy</h3>
+<small>Usa las flechas para ponerlos en el orden en que los vas a visitar.</small>
+<div id="ruta"></div>
+</div>
 
 <div class="card">
 <h3>➕ Nuevo cliente y préstamo</h3>
@@ -67,10 +76,28 @@ const $=id=>document.getElementById(id);
 const plata=n=>"$"+Number(n||0).toLocaleString("es-CO");
 async function get(t){let r=await fetch(URL_SB+"/rest/v1/"+t+"?select=*",{headers:H});return r.json();}
 async function post(t,d){let r=await fetch(URL_SB+"/rest/v1/"+t,{method:"POST",headers:H,body:JSON.stringify(d)});let x=await r.json();if(!r.ok)alert(JSON.stringify(x));return x;}
+async function patch(t,id,d){await fetch(URL_SB+"/rest/v1/"+t+"?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(d)});}
+
+function ordenados(){return [...clientes].sort((a,b)=>(a.orden||0)-(b.orden||0));}
+function saldoCliente(id){
+let ps=prestamos.filter(p=>p.cliente_id==id);
+let tot=ps.reduce((s,p)=>s+ +p.total,0);
+let pag=pagos.filter(x=>ps.some(p=>p.id==x.prestamo_id)).reduce((s,x)=>s+ +x.monto,0);
+return tot-pag;
+}
+
+async function mover(id,dir){
+let lista=ordenados();
+let i=lista.findIndex(c=>c.id==id),j=i+dir;
+if(j<0||j>=lista.length)return;
+[lista[i],lista[j]]=[lista[j],lista[i]];
+for(let k=0;k<lista.length;k++){lista[k].orden=k+1;await patch("clientes",lista[k].id,{orden:k+1});}
+clientes=lista;pintar();
+}
 
 function llenarClientes(){
 let q=($("buscar").value||"").toLowerCase();
-let f=clientes.filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
+let f=ordenados().filter(c=>((c.nombre||"")+" "+(c.celular||"")+" "+(c.negocio||"")).toLowerCase().includes(q));
 $("pcliente").innerHTML=f.map(c=>`<option value="${c.id}">${c.nombre} · ${c.celular||"sin celular"} · ${c.negocio||"sin negocio"}</option>`).join("")||"<option value=''>No se encontró</option>";
 }
 
@@ -78,14 +105,25 @@ function pintar(){
 let total=prestamos.reduce((s,p)=>s+ +p.total,0);
 let cobrado=pagos.reduce((s,p)=>s+ +p.monto,0);
 $("resumen").innerHTML=`Clientes: ${clientes.length}<br>Total a cobrar: ${plata(total)}<br>Cobrado: ${plata(cobrado)}<br>Saldo pendiente: ${plata(total-cobrado)}`;
+
+$("ruta").innerHTML=ordenados().map((c,i)=>`
+<div class="item fila">
+<div class="num">${i+1}</div>
+<div class="info"><b>${c.nombre}</b><br><small>${c.negocio||""} · ${c.direccion||""}</small><br>Debe: <b>${plata(saldoCliente(c.id))}</b></div>
+<div>
+<button class="flecha" onclick="mover('${c.id}',-1)">⬆️</button>
+<button class="flecha" onclick="mover('${c.id}',1)">⬇️</button>
+</div>
+</div>`).join("")||"Sin clientes todavía";
+
 let q=($("buscarLista").value||"").toLowerCase();
-$("lista").innerHTML=prestamos.map(p=>{
-let cli=clientes.find(c=>c.id==p.cliente_id)||{};
+$("lista").innerHTML=ordenados().flatMap(cli=>
+prestamos.filter(p=>p.cliente_id==cli.id).map(p=>{
 if(!((cli.nombre||"")+" "+(cli.celular||"")+" "+(cli.negocio||"")).toLowerCase().includes(q))return "";
 let pag=pagos.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+ +x.monto,0);
 let saldo=p.total-pag;
-return `<div class="item"><b>${cli.nombre||"Cliente"}</b><br><small>${cli.celular||""} · ${cli.negocio||""} · ${cli.direccion||""}</small><br>Prestó: ${plata(p.monto)} · Total a pagar: ${plata(p.total)}<br>Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia} (${p.cuotas} cuotas)<br>Ya pagó: ${plata(pag)}<br><span class="saldo">Debe: ${plata(saldo)}</span>${saldo>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>`:"<br>✅ Pagado completo"}</div>`;
-}).join("")||"Sin préstamos";
+return `<div class="item"><b>${cli.nombre}</b><br><small>${cli.celular||""} · ${cli.negocio||""} · ${cli.direccion||""}</small><br>Prestó: ${plata(p.monto)} · Total a pagar: ${plata(p.total)}<br>Cuota: <b>${plata(p.valor_cuota)}</b> ${p.frecuencia} (${p.cuotas} cuotas)<br>Ya pagó: ${plata(pag)}<br><span class="saldo">Debe: ${plata(saldo)}</span>${saldo>0?`<button onclick="pagar('${p.id}',${Math.min(p.valor_cuota,saldo)})">Registrar cuota ${plata(Math.min(p.valor_cuota,saldo))}</button>`:"<br>✅ Pagado completo"}</div>`;
+})).join("")||"Sin préstamos";
 }
 
 async function cargar(){
@@ -106,7 +144,7 @@ await post("prestamos",{cliente_id:clienteId,cobrador_id:cobrador.id,monto:monto
 async function nuevoTodo(){
 if(!$("cn").value)return alert("Escribe el nombre");
 if(!$("pmonto").value||!$("pcuotas").value)return alert("Falta el capital o las cuotas");
-let c=await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,negocio:$("cneg").value,cobrador_id:cobrador.id});
+let c=await post("clientes",{nombre:$("cn").value,celular:$("cc").value,direccion:$("cd").value,negocio:$("cneg").value,cobrador_id:cobrador.id,orden:clientes.length+1});
 await guardarPrestamo(c[0].id,+$("pmonto").value,+$("pinteres").value,+$("pcuotas").value,$("pfrec").value);
 ["cn","cc","cd","cneg","pmonto","pinteres","pcuotas"].forEach(i=>$(i).value="");
 alert("Guardado ✅");cargar();
