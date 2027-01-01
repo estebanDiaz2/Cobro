@@ -292,4 +292,38 @@ let sueltos=cobs.filter(c=>!c.empresa_id);
 for(let c of sueltos){
 await patch("cobradores",c.id,{empresa_id:window.miEmpresa.id});}
 },3000);
+</script>
+<script>
+// EDITAR PRESTAMOS: DIA DE COBRO Y FECHA
+const DIAS_COBRO=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+setInterval(async()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('panelEditarPrestamos'))return;
+const z=document.createElement('div');z.id='panelEditarPrestamos';z.className='card';
+z.innerHTML='<b>✏️ Editar préstamos</b><div id="listaEditar">Cargando...</div>';
+document.getElementById('main').appendChild(z);
+pintarEditar();},1000);
+window.pintarEditar=async()=>{
+let pres=await get("prestamos"),clis=await get("clientes");
+let mios=pres.filter(p=>!window.miEmpresa||!p.empresa_id||p.empresa_id==window.miEmpresa.id);
+document.getElementById('listaEditar').innerHTML=mios.map(p=>{
+let c=clis.find(x=>x.id==p.cliente_id);
+return `<div class="item"><b>${c?c.nombre:'Cliente'}</b> · $${Number(p.monto||0).toLocaleString()}<br>
+<small>Día de cobro: ${p.dia_cobro==null?'⚠️ sin día':DIAS_COBRO[p.dia_cobro]}<br>
+Fecha: ${(p.creado||'').slice(0,10)}</small><br>
+<button onclick="editarDia('${p.id}')">📅 Cambiar día</button>
+<button class="azul" onclick="editarFecha('${p.id}','${(p.creado||'').slice(0,10)}')">🗓️ Cambiar fecha</button></div>`;}).join('')
+||'<p>No hay préstamos.</p>';};
+window.editarDia=async(id)=>{
+let n=prompt('Escribe el número del día:\n1 Lunes\n2 Martes\n3 Miércoles\n4 Jueves\n5 Viernes\n6 Sábado\n7 Domingo');
+if(!n)return;
+let mapa={1:1,2:2,3:3,4:4,5:5,6:6,7:0};
+if(mapa[n]==undefined)return alert('Número no válido');
+await patch("prestamos",id,{dia_cobro:mapa[n]});
+alert('Día cambiado ✅');pintarEditar();cargar();};
+window.editarFecha=async(id,actual)=>{
+let f=prompt('Fecha del préstamo, así: 2026-12-31',actual);
+if(!f)return;
+await patch("prestamos",id,{creado:f+'T12:00:00'});
+alert('Fecha cambiada ✅');pintarEditar();cargar();};
 </script></body></html>
