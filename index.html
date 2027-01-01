@@ -326,4 +326,41 @@ let f=prompt('Fecha del préstamo, así: 2026-12-31',actual);
 if(!f)return;
 await patch("prestamos",id,{creado:f+'T12:00:00'});
 alert('Fecha cambiada ✅');pintarEditar();cargar();};
+</script>
+<script>
+// RUTAS DE MIS COBRADORES (SOLO ADMIN)
+setInterval(async()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('panelRutas'))return;
+const z=document.createElement('div');z.id='panelRutas';z.className='card';
+z.innerHTML=`<b>🛵 Rutas de mis cobradores</b>
+<select id="selCobradorRuta" onchange="pintarRuta()"></select>
+<select id="selDiaRuta" onchange="pintarRuta()">
+<option value="1">Lunes</option><option value="2">Martes</option>
+<option value="3">Miércoles</option><option value="4">Jueves</option>
+<option value="5">Viernes</option><option value="6">Sábado</option>
+<option value="0">Domingo</option></select>
+<div id="listaRuta">Cargando...</div>`;
+document.getElementById('main').appendChild(z);
+let us=await get("usuarios");
+let mios=us.filter(u=>u.rol!='admin'&&(!window.miEmpresa||!u.empresa_id||u.empresa_id==window.miEmpresa.id));
+document.getElementById('selCobradorRuta').innerHTML=
+mios.map(u=>`<option value="${u.id}">${u.nombre||u.usuario||u.correo||'Cobrador'}</option>`).join('')
+||'<option value="">No tienes cobradores</option>';
+document.getElementById('selDiaRuta').value=new Date().getDay();
+pintarRuta();},1000);
+window.pintarRuta=async()=>{
+let idCob=document.getElementById('selCobradorRuta').value;
+let dia=Number(document.getElementById('selDiaRuta').value);
+let pres=await get("prestamos"),clis=await get("clientes");
+let ruta=pres.filter(p=>{
+let c=clis.find(x=>x.id==p.cliente_id);
+return c&&c.cobrador_id==idCob&&p.dia_cobro==dia&&Number(p.saldo)>0
+&&(!window.miEmpresa||!p.empresa_id||p.empresa_id==window.miEmpresa.id);});
+document.getElementById('listaRuta').innerHTML=ruta.map(p=>{
+let c=clis.find(x=>x.id==p.cliente_id);
+return `<div class="item"><b>${c.nombre}</b><br>
+<small>${c.direccion||''} ${c.telefono||''}<br>
+Saldo: $${Number(p.saldo).toLocaleString()} · Cuota: $${Number(p.cuota||0).toLocaleString()}</small></div>`;}).join('')
+||'<p>Ese cobrador no tiene ruta ese día.</p>';};
 </script></body></html>
