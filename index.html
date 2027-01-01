@@ -497,11 +497,8 @@ setInterval(async()=>{
   if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
 if(document.getElementById('btnSuscripciones'))return;
 let emps=await get("empresas");
-if(!emps.length)return;
-let ordenadas=[...emps].sort((a,b)=>
-String(a.creado||a.created_at||a.id).localeCompare(String(b.creado||b.created_at||b.id)));
-if(cob.empresa_id&&ordenadas[0].id!=cob.empresa_id)return;
-let app=document.getElementById('app');if(!app)return;
+let mi=emps.find(e=>e.id==cob.empresa_id);
+if(mi&&mi.dueno_email&&mi.dueno_email==cob.usuario)return;let app=document.getElementById('app');if(!app)return;
 app.insertAdjacentHTML('beforeend',`
 <button class="menu" id="btnSuscripciones" onclick="abrir('sSuscripciones');pintarEmpresas()">👑 Suscripciones vendidas ▾</button>
 <div class="card sec" id="sSuscripciones"><div id="listaEmpresas">Cargando...</div></div>`);
