@@ -477,4 +477,17 @@ if(r.ok){alert('Eliminado ✅'+(destino?
 '\n'+susClis.length+' clientes y '+susPres.length+' préstamos pasaron a '+destino.nombre+'.':'')); 
 pintarCuentas();cargar();}
 else alert('No se pudo eliminar: '+r.status+' '+await r.text());};
+</script>
+<script>
+// BOTON ELIMINAR EN LAS CUENTAS
+window.pintarCuentas=async()=>{
+let cobs=await get("cobradores");
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+document.getElementById('listaCuentas').innerHTML=mios.map(u=>`
+<div class="item"><b>${u.nombre||'Sin nombre'}</b> ${u.id==cob.id?'(yo)':''}<br>
+<small>Usuario: <b>${u.usuario||'—'}</b><br>
+Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
+<button onclick="anotarClave('${u.id}')">🔑 Anotar contraseña</button>
+${u.id==cob.id?'':`<button style="background:#b91c1c;color:#fff" onclick="eliminarCobrador('${u.id}','${(u.nombre||'').replace(/'/g,'')}')">🗑️ Eliminar</button>`}
+</div>`).join('')||'<p>No tienes cobradores.</p>';};
 </script></body></html>
