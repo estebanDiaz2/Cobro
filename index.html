@@ -282,4 +282,14 @@ let rutas=cobs.filter(c=>c.empresa_id==window.miEmpresa.id&&c.rol!='admin').leng
 if(rutas>=(window.miEmpresa.rutas||1))
 return alert('Ya tienes tus rutas pagadas completas. Cada ruta extra cuesta $25.000, renueva por WhatsApp.');}
 crearCobradorOriginal();};
+</script>
+<script>
+// ASIGNAR COBRADORES NUEVOS A LA EMPRESA
+setInterval(async()=>{
+if(!window.miEmpresa)return;
+let cobs=await get("cobradores");
+let sueltos=cobs.filter(c=>!c.empresa_id);
+for(let c of sueltos){
+await patch("cobradores",c.id,{empresa_id:window.miEmpresa.id});}
+},3000);
 </script></body></html>
