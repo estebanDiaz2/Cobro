@@ -494,7 +494,7 @@ ${u.id==cob.id?'':`<button style="background:#b91c1c;color:#fff" onclick="elimin
   <script>
 // SUSCRIPCIONES: SOLO PARA LA PRIMERA EMPRESA CREADA (TU)
 setInterval(async()=>{
-if(typeof cob==='undefined'||!cob||cob.rol!='admin'||!cob.empresa_id)return;
+  if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
 if(document.getElementById('btnSuscripciones'))return;
 let emps=await get("empresas");
 if(!emps.length)return;
