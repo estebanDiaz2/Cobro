@@ -490,7 +490,8 @@ Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
 <button onclick="anotarClave('${u.id}')">🔑 Anotar contraseña</button>
 ${u.id==cob.id?'':`<button style="background:#b91c1c;color:#fff" onclick="eliminarCobrador('${u.id}','${(u.nombre||'').replace(/'/g,'')}')">🗑️ Eliminar</button>`}
 </div>`).join('')||'<p>No tienes cobradores.</p>';};
-</script><script>
+</script>
+  <script>
 // SUSCRIPCIONES: SOLO PARA LA PRIMERA EMPRESA CREADA (TU)
 setInterval(async()=>{
 if(typeof cob==='undefined'||!cob||cob.rol!='admin'||!cob.empresa_id)return;
