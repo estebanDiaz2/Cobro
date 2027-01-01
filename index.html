@@ -363,4 +363,27 @@ return `<div class="item"><b>${c.nombre}</b><br>
 <small>${c.direccion||''} ${c.telefono||''}<br>
 Saldo: $${Number(p.saldo).toLocaleString()} · Cuota: $${Number(p.cuota||0).toLocaleString()}</small></div>`;}).join('')
 ||'<p>Ese cobrador no tiene ruta ese día.</p>';};
+</script>
+<script>
+// BOTONES PARA LOS PANELES
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+let main=document.getElementById('main');if(!main)return;
+let ed=document.getElementById('panelEditarPrestamos');
+let ru=document.getElementById('panelRutas');
+if(!ed&&!ru)return;
+if(document.getElementById('menuPaneles'))return;
+if(ed)ed.style.display='none';
+if(ru)ru.style.display='none';
+const m=document.createElement('div');m.id='menuPaneles';m.className='card';
+m.style.cssText='display:flex;gap:8px;position:sticky;top:0;z-index:50';
+m.innerHTML=`
+<button style="flex:1" onclick="verPanel('panelEditarPrestamos')">✏️ Editar préstamos</button>
+<button class="azul" style="flex:1" onclick="verPanel('panelRutas')">🛵 Rutas</button>`;
+main.prepend(m);},500);
+window.verPanel=id=>{
+['panelEditarPrestamos','panelRutas'].forEach(x=>{
+let e=document.getElementById(x);if(e)e.style.display=(x==id&&e.style.display=='none')?'block':'none';});
+let e=document.getElementById(id);
+if(e&&e.style.display=='block')e.scrollIntoView({behavior:'smooth'});};
 </script></body></html>
