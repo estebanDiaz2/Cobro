@@ -445,4 +445,36 @@ let nuevo=cobs.filter(c=>c.nombre==nombre&&!c.clave_visible).pop();
 if(nuevo)await patch("cobradores",nuevo.id,
 {clave_visible:clave,empresa_id:cob.empresa_id});}
 alert("Respuesta "+r.status+": "+t);cargar();};
+</script>
+<script>
+// ELIMINAR COBRADOR PASANDO SUS CLIENTES Y PRESTAMOS A OTRO
+window.eliminarCobrador=async(id,nombre)=>{
+let cobs=await get("cobradores");
+let mios=cobs.filter(u=>(!cob.empresa_id||u.empresa_id==cob.empresa_id)&&u.id!=id);
+let pres=await get("prestamos"),clis=await get("clientes");
+let susPres=pres.filter(p=>p.cobrador_id==id);
+let susClis=clis.filter(c=>c.cobrador_id==id);
+let destino=null;
+if(susPres.length||susClis.length){
+if(!mios.length)return alert('No tienes otro cobrador para pasarle los clientes.');
+let lista=mios.map((u,i)=>(i+1)+' '+u.nombre+(u.id==cob.id?' (yo)':'')).join('\n');
+let n=prompt(nombre+' tiene '+susClis.length+' clientes y '+susPres.length+
+' préstamos.\n\n¿A quién se los paso? Escribe el número:\n'+lista);
+if(!n)return;
+destino=mios[Number(n)-1];
+if(!destino)return alert('Número no válido. No se eliminó nada.');
+}
+if(!confirm('¿Eliminar a '+nombre+'?'+(destino?
+'\n\nSus clientes y préstamos pasan a '+destino.nombre+'.':'')))return;
+let escrito=prompt('Para confirmar escribe: ELIMINAR');
+if(escrito!='ELIMINAR')return alert('No se eliminó.');
+if(destino){
+for(let c of susClis)await patch("clientes",c.id,{cobrador_id:destino.id});
+for(let p of susPres)await patch("prestamos",p.id,{cobrador_id:destino.id});}
+let r=await fetch(U+"/rest/v1/cobradores?id=eq."+id,
+{method:"DELETE",headers:H});
+if(r.ok){alert('Eliminado ✅'+(destino?
+'\n'+susClis.length+' clientes y '+susPres.length+' préstamos pasaron a '+destino.nombre+'.':'')); 
+pintarCuentas();cargar();}
+else alert('No se pudo eliminar: '+r.status+' '+await r.text());};
 </script></body></html>
