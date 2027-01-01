@@ -500,7 +500,7 @@ let emps=await get("empresas");
 if(!emps.length)return;
 let ordenadas=[...emps].sort((a,b)=>
 String(a.creado||a.created_at||a.id).localeCompare(String(b.creado||b.created_at||b.id)));
-if(ordenadas[0].id!=cob.empresa_id)return;
+if(cob.empresa_id&&ordenadas[0].id!=cob.empresa_id)return;
 let app=document.getElementById('app');if(!app)return;
 app.insertAdjacentHTML('beforeend',`
 <button class="menu" id="btnSuscripciones" onclick="abrir('sSuscripciones');pintarEmpresas()">👑 Suscripciones vendidas ▾</button>
