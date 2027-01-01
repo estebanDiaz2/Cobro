@@ -490,4 +490,19 @@ Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
 <button onclick="anotarClave('${u.id}')">🔑 Anotar contraseña</button>
 ${u.id==cob.id?'':`<button style="background:#b91c1c;color:#fff" onclick="eliminarCobrador('${u.id}','${(u.nombre||'').replace(/'/g,'')}')">🗑️ Eliminar</button>`}
 </div>`).join('')||'<p>No tienes cobradores.</p>';};
+</script>
+<script>
+// SUSCRIPCIONES COMO BOTON DEL MENU
+setInterval(()=>{
+let p=document.getElementById('panelSuscripciones');
+if(!p||document.getElementById('btnSuscripciones'))return;
+p.className='card sec';p.id='sSuscripciones';
+p.innerHTML='<div id="listaEmpresas">Cargando...</div>';
+let b=document.createElement('button');
+b.id='btnSuscripciones';b.className='menu';
+b.textContent='👑 Suscripciones vendidas ▾';
+b.onclick=()=>{abrir('sSuscripciones');pintarEmpresas();};
+let app=document.getElementById('app');
+app.appendChild(b);app.appendChild(p);
+},800);
 </script></body></html>
