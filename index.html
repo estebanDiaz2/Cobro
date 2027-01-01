@@ -294,121 +294,73 @@ await patch("cobradores",c.id,{empresa_id:window.miEmpresa.id});}
 },3000);
 </script>
 <script>
-// EDITAR PRESTAMOS: DIA DE COBRO Y FECHA
-const DIAS_COBRO=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+// EDITAR PRESTAMOS Y RUTAS, COMO SECCIONES DEL MENU
+let misCobs=null;
+async function idsEmpresa(){
+let cobs=await get("cobradores");
+let mios=cobs.filter(c=>!cob.empresa_id||c.empresa_id==cob.empresa_id);
+misCobs=mios.map(c=>c.id);return mios;}
 setInterval(async()=>{
 if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
-if(document.getElementById('panelEditarPrestamos'))return;
-const z=document.createElement('div');z.id='panelEditarPrestamos';z.className='card';
-z.innerHTML='<b>✏️ Editar préstamos</b><div id="listaEditar">Cargando...</div>';
-document.getElementById('main').appendChild(z);
-pintarEditar();},1000);
-window.pintarEditar=async()=>{
-let pres=await get("prestamos"),clis=await get("clientes");
-let mios=pres.filter(p=>!window.miEmpresa||!p.empresa_id||p.empresa_id==window.miEmpresa.id);
-document.getElementById('listaEditar').innerHTML=mios.map(p=>{
-let c=clis.find(x=>x.id==p.cliente_id);
-return `<div class="item"><b>${c?c.nombre:'Cliente'}</b> · $${Number(p.monto||0).toLocaleString()}<br>
-<small>Día de cobro: ${p.dia_cobro==null?'⚠️ sin día':DIAS_COBRO[p.dia_cobro]}<br>
-Fecha: ${(p.creado||'').slice(0,10)}</small><br>
+// Que cada dueño solo vea lo de su empresa
+if(!misCobs)await idsEmpresa();
+if(pre.some(p=>!misCobs.includes(p.cobrador_id))){
+cli=cli.filter(x=>misCobs.includes(x.cobrador_id));
+pre=pre.filter(x=>misCobs.includes(x.cobrador_id));
+pag=pag.filter(x=>misCobs.includes(x.cobrador_id));
+gas=gas.filter(x=>misCobs.includes(x.cobrador_id));
+liq=liq.filter(x=>misCobs.includes(x.cobrador_id));
+llenar();pintar();}
+// Botón Crear cobrador dentro del menú, no flotando
+let pa=document.getElementById('panelAdmin');
+if(pa&&pa.parentNode.id!='app'){
+pa.firstChild.style.cssText='';
+pa.firstChild.className='menu';
+pa.firstChild.textContent='👤 Crear cobrador';
+document.getElementById('app').appendChild(pa);}
+if(document.getElementById('sEditar'))return;
+let app=document.getElementById('app');
+app.insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sEditar');pintarEditar()">✏️ Editar préstamos ▾</button>
+<div class="card sec" id="sEditar"><div id="listaEditar"></div></div>
+<button class="menu" onclick="abrir('sRutas');pintarRuta()">🛵 Rutas de mis cobradores ▾</button>
+<div class="card sec" id="sRutas">
+<select id="selCobradorRuta" onchange="pintarRuta()"></select>
+<select id="selDiaRuta" onchange="pintarRuta()">${diasOpts}</select>
+<div id="listaRuta"></div></div>`);
+let mios=await idsEmpresa();
+document.getElementById('selCobradorRuta').innerHTML=
+mios.map(u=>`<option value="${u.id}">${u.nombre}${u.rol=='admin'?' (yo)':''}</option>`).join('');
+document.getElementById('selDiaRuta').value=Math.min(ds(hoy()),6);
+},800);
+window.pintarEditar=()=>{
+document.getElementById('listaEditar').innerHTML=pre.map(p=>{
+let c=cli.find(x=>x.id==p.cliente_id);
+return `<div class="item"><b>${c?c.nombre:'Cliente'}</b> · ${pl(p.monto)}<br>
+<small>${p.frecuencia} · Día: ${p.dia_cobro?DIAS[p.dia_cobro]:'⚠️ sin día'}<br>
+Fecha: ${p.fecha_inicio||''} · Debe: ${pl(p.total-pagado(p))}</small><br>
 <button onclick="editarDia('${p.id}')">📅 Cambiar día</button>
-<button class="azul" onclick="editarFecha('${p.id}','${(p.creado||'').slice(0,10)}')">🗓️ Cambiar fecha</button></div>`;}).join('')
+<button class="azul" onclick="editarFecha('${p.id}','${p.fecha_inicio||''}')">🗓️ Cambiar fecha</button></div>`;}).join('')
 ||'<p>No hay préstamos.</p>';};
 window.editarDia=async(id)=>{
-let n=prompt('Escribe el número del día:\n1 Lunes\n2 Martes\n3 Miércoles\n4 Jueves\n5 Viernes\n6 Sábado\n7 Domingo');
-if(!n)return;
-let mapa={1:1,2:2,3:3,4:4,5:5,6:6,7:0};
-if(mapa[n]==undefined)return alert('Número no válido');
-await patch("prestamos",id,{dia_cobro:mapa[n]});
-alert('Día cambiado ✅');pintarEditar();cargar();};
+let n=prompt('Escribe el número:\n1 Lunes\n2 Martes\n3 Miércoles\n4 Jueves\n5 Viernes\n6 Sábado');
+if(!n||n<1||n>6)return;
+await patch("prestamos",id,{dia_cobro:+n});
+alert('Día cambiado ✅');cargar();};
 window.editarFecha=async(id,actual)=>{
 let f=prompt('Fecha del préstamo, así: 2026-12-31',actual);
 if(!f)return;
-await patch("prestamos",id,{creado:f+'T12:00:00'});
-alert('Fecha cambiada ✅');pintarEditar();cargar();};
-</script>
-<script>
-// RUTAS DE MIS COBRADORES (SOLO ADMIN)
-setInterval(async()=>{
-if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
-if(document.getElementById('panelRutas'))return;
-const z=document.createElement('div');z.id='panelRutas';z.className='card';
-z.innerHTML=`<b>🛵 Rutas de mis cobradores</b>
-<select id="selCobradorRuta" onchange="pintarRuta()"></select>
-<select id="selDiaRuta" onchange="pintarRuta()">
-<option value="1">Lunes</option><option value="2">Martes</option>
-<option value="3">Miércoles</option><option value="4">Jueves</option>
-<option value="5">Viernes</option><option value="6">Sábado</option>
-<option value="0">Domingo</option></select>
-<div id="listaRuta">Cargando...</div>`;
-document.getElementById('main').appendChild(z);
-let us=await get("usuarios");
-let mios=us.filter(u=>u.rol!='admin'&&(!window.miEmpresa||!u.empresa_id||u.empresa_id==window.miEmpresa.id));
-document.getElementById('selCobradorRuta').innerHTML=
-mios.map(u=>`<option value="${u.id}">${u.nombre||u.usuario||u.correo||'Cobrador'}</option>`).join('')
-||'<option value="">No tienes cobradores</option>';
-document.getElementById('selDiaRuta').value=new Date().getDay();
-pintarRuta();},1000);
-window.pintarRuta=async()=>{
+await patch("prestamos",id,{fecha_inicio:f});
+alert('Fecha cambiada ✅');cargar();};
+window.pintarRuta=()=>{
 let idCob=document.getElementById('selCobradorRuta').value;
-let dia=Number(document.getElementById('selDiaRuta').value);
-let pres=await get("prestamos"),clis=await get("clientes");
-let ruta=pres.filter(p=>{
-let c=clis.find(x=>x.id==p.cliente_id);
-return c&&c.cobrador_id==idCob&&p.dia_cobro==dia&&Number(p.saldo)>0
-&&(!window.miEmpresa||!p.empresa_id||p.empresa_id==window.miEmpresa.id);});
-document.getElementById('listaRuta').innerHTML=ruta.map(p=>{
-let c=clis.find(x=>x.id==p.cliente_id);
-return `<div class="item"><b>${c.nombre}</b><br>
-<small>${c.direccion||''} ${c.telefono||''}<br>
-Saldo: $${Number(p.saldo).toLocaleString()} · Cuota: $${Number(p.cuota||0).toLocaleString()}</small></div>`;}).join('')
+let dia=+document.getElementById('selDiaRuta').value;
+let ruta=pre.filter(p=>p.cobrador_id==idCob&&p.total-pagado(p)>0&&
+(p.frecuencia=='diario'||(p.frecuencia=='semanal'&&+p.dia_cobro==dia)));
+document.getElementById('listaRuta').innerHTML=ruta.map((p,i)=>{
+let c=cli.find(x=>x.id==p.cliente_id)||{};
+return `<div class="item"><b>${i+1}. ${c.nombre||'Cliente'}</b><br>
+<small>${c.negocio||''} · ${c.direccion||''} · ${c.celular||''}<br>
+Cuota: ${pl(p.valor_cuota)} ${p.frecuencia} · Debe: <b>${pl(p.total-pagado(p))}</b></small></div>`;}).join('')
 ||'<p>Ese cobrador no tiene ruta ese día.</p>';};
-</script>
-<script>
-// BOTONES PARA LOS PANELES
-setInterval(()=>{
-if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
-let main=document.getElementById('main');if(!main)return;
-let ed=document.getElementById('panelEditarPrestamos');
-let ru=document.getElementById('panelRutas');
-if(!ed&&!ru)return;
-if(document.getElementById('menuPaneles'))return;
-if(ed)ed.style.display='none';
-if(ru)ru.style.display='none';
-const m=document.createElement('div');m.id='menuPaneles';m.className='card';
-m.style.cssText='display:flex;gap:8px;position:sticky;top:0;z-index:50';
-m.innerHTML=`
-<button style="flex:1" onclick="verPanel('panelEditarPrestamos')">✏️ Editar préstamos</button>
-<button class="azul" style="flex:1" onclick="verPanel('panelRutas')">🛵 Rutas</button>`;
-main.prepend(m);},500);
-window.verPanel=id=>{
-['panelEditarPrestamos','panelRutas'].forEach(x=>{
-let e=document.getElementById(x);if(e)e.style.display=(x==id&&e.style.display=='none')?'block':'none';});
-let e=document.getElementById(id);
-if(e&&e.style.display=='block')e.scrollIntoView({behavior:'smooth'});};
-</script>
-<script>
-// ARREGLO: BOTONES IGUALES A LOS DEMAS
-window.verPanel=id=>{
-['panelEditarPrestamos','panelRutas'].forEach(x=>{
-let e=document.getElementById(x);if(!e)return;
-e.dataset.abierto=(x==id&&e.dataset.abierto!='1')?'1':'0';
-e.style.display=e.dataset.abierto=='1'?'block':'none';});
-let e=document.getElementById(id);
-if(e&&e.dataset.abierto=='1')e.scrollIntoView({behavior:'smooth'});};
-setInterval(()=>{
-let m=document.getElementById('menuPaneles');
-if(m&&!m.dataset.arreglado){
-m.dataset.arreglado='1';m.className='';m.style.cssText='';
-m.innerHTML=`
-<button onclick="verPanel('panelEditarPrestamos')" style="width:100%;background:#14532d;color:#fff;text-align:left;padding:16px;border-radius:12px;margin:6px 0;font-size:17px">✏️ Editar préstamos ▾</button>
-<button onclick="verPanel('panelRutas')" style="width:100%;background:#14532d;color:#fff;text-align:left;padding:16px;border-radius:12px;margin:6px 0;font-size:17px">🛵 Rutas de mis cobradores ▾</button>`;
-let liq=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Liquidación'));
-if(liq)liq.parentNode.insertBefore(m,liq);}
-['panelEditarPrestamos','panelRutas'].forEach(x=>{
-let e=document.getElementById(x);
-if(e&&e.dataset.abierto!='1')e.style.display='none';});
-let cc=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()=='Crear cobrador');
-if(cc){cc.style.position='static';cc.style.width='100%';}
-},500);
 </script></body></html>
