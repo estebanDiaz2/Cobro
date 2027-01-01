@@ -401,4 +401,48 @@ return `<div class="item"><b>${c.nombre||'Cliente'}</b> · ${pl(p.monto)}<br>
 ${p.frecuencia||''} · Día: ${p.dia_cobro?DIAS[p.dia_cobro]:'sin día'} · Fecha: ${p.fecha_inicio||''}<br>
 Cuota: ${pl(p.valor_cuota)} · Debe: <b>${pl(debe)}</b> ${debe<=0?'✅ pagado':''}</small></div>`;}).join('')
 ||'<p>No hay préstamos de tus cobradores.</p>';};
+</script>
+<script>
+// CUENTAS DE MIS COBRADORES, CON CONTRASEÑA GUARDADA
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('sCuentas'))return;
+document.getElementById('app').insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sCuentas');pintarCuentas()">👥 Cuentas de mis cobradores ▾</button>
+<div class="card sec" id="sCuentas"><div id="listaCuentas"></div></div>`);
+},800);
+window.pintarCuentas=async()=>{
+let cobs=await get("cobradores");
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+document.getElementById('listaCuentas').innerHTML=mios.map(u=>`
+<div class="item"><b>${u.nombre||'Sin nombre'}</b> ${u.id==cob.id?'(yo)':''}<br>
+<small>Usuario: <b>${u.usuario||'—'}</b><br>
+Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
+<button onclick="anotarClave('${u.id}')">🔑 Anotar contraseña</button></div>`).join('')
+||'<p>No tienes cobradores.</p>';};
+window.anotarClave=async(id)=>{
+let c=prompt('Escribe la contraseña que usa este cobrador:');
+if(!c)return;
+await patch("cobradores",id,{clave_visible:c});
+alert('Guardada ✅');pintarCuentas();};
+// Al crear un cobrador, guardar su contraseña y su empresa
+window.crearCobrador=async()=>{
+if(window.miEmpresa&&window.miEmpresa.nombre!=='Mi empresa'){
+let cobs=await get("cobradores");
+let rutas=cobs.filter(c=>c.empresa_id==window.miEmpresa.id&&c.rol!='admin').length;
+if(rutas>=(window.miEmpresa.rutas||1))
+return alert('Ya tienes tus rutas pagadas completas. Cada ruta extra cuesta $25.000, renueva por WhatsApp.');}
+let nombre=prompt("Nombre del cobrador, ej: Juan Ruta 1");if(!nombre)return;
+let cuenta=prompt("Nombre de cuenta, sin espacios, ej: ruta1");if(!cuenta)return;
+let clave=prompt("Contraseña, mínimo 6");if(!clave)return;
+let r=await fetch(U+"/functions/v1/Crear-cobrador",{method:"POST",
+headers:{...H,"Content-Type":"application/json"},
+body:JSON.stringify({nombre:nombre,cuenta:cuenta,clave:clave})});
+let t=await r.text();
+if(r.ok){
+let cobs=await get("cobradores");
+let nuevo=cobs.filter(c=>c.nombre==nombre&&!c.clave_visible).pop();
+if(nuevo)await patch("cobradores",nuevo.id,
+{clave_visible:clave,empresa_id:cob.empresa_id});}
+alert("Respuesta "+r.status+": "+t);cargar();};
 </script></body></html>
