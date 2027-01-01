@@ -191,4 +191,95 @@ let div=document.createElement("div");div.id="panelAdmin";
 div.innerHTML='<button onclick="crearCobrador()" style="position:fixed;bottom:80px;left:10px;right:10px;z-index:9999;padding:14px;font-size:17px;background:#16a34a;color:#fff;border:0;border-radius:10px">Crear cobrador</button>';
 document.body.appendChild(div);
 },1000);
+</script>
+<script>
+// SUSCRIPCIONES: REGISTRO, VENCIMIENTO Y SUPERADMIN
+const MI_WHATSAPP_COBRO='3206920509';
+setInterval(()=>{
+const login=document.getElementById('login');
+if(login&&!document.getElementById('zonaRegistro')){
+const z=document.createElement('div');z.id='zonaRegistro';
+z.innerHTML=`<hr><b>🆕 ¿No tienes cuenta?</b>
+<p><small>5 días gratis. $25.000 al mes el dueño y una ruta, cada ruta extra $25.000.</small></p>
+<input id="reg-empresa" placeholder="Nombre de tu empresa o ruta">
+<input id="reg-email" type="email" placeholder="Tu correo">
+<input id="reg-clave" type="password" placeholder="Contraseña, mínimo 6">
+<button class="azul" onclick="registrarEmpresa()">Crear mi cuenta</button>`;
+login.appendChild(z);}
+},600);
+window.registrarEmpresa=async()=>{
+const nombre=document.getElementById('reg-empresa').value.trim();
+const email=document.getElementById('reg-email').value.trim();
+const clave=document.getElementById('reg-clave').value;
+if(!nombre||!email||clave.length<6)return alert('Completa todo, contraseña mínimo 6');
+let r=await fetch(U+"/auth/v1/signup",{method:"POST",
+headers:{apikey:K,"Content-Type":"application/json"},
+body:JSON.stringify({email:email,password:clave})});
+let x=await r.json();
+if(!r.ok)return alert('Error: '+(x.msg||x.message||JSON.stringify(x)));
+if(!x.access_token)return alert('Cuenta creada. Revisa tu correo para confirmar y luego entra.');
+token=x.access_token;localStorage.setItem("token",token);
+H.Authorization="Bearer "+token;
+const hasta=new Date(Date.now()+5*86400000).toISOString().slice(0,10);
+let emp=await post("empresas",{nombre:nombre,dueno_email:email,suscripcion_hasta:hasta,rutas:1});
+if(!emp||!emp[0])return alert('No se pudo crear la empresa');
+await post("cobradores",{nombre:nombre,usuario:email,rol:'admin',empresa_id:emp[0].id});
+alert('Cuenta creada 🎉 Tienes 5 días gratis');
+cargar();};
+let empresaRevisada=false;
+setInterval(async()=>{
+if(empresaRevisada||typeof cob==='undefined'||!cob||!cob.empresa_id)return;
+empresaRevisada=true;
+let emps=await get("empresas");
+let mi=emps.find(e=>e.id==cob.empresa_id);
+if(!mi)return;
+window.miEmpresa=mi;
+const hoyF=new Date().toISOString().slice(0,10);
+const dias=Math.ceil((new Date(mi.suscripcion_hasta)-new Date())/86400000);
+if(mi.nombre!=='Mi empresa'&&(mi.activo===false||mi.suscripcion_hasta<hoyF)){
+document.getElementById('main').innerHTML=`<div class="card">
+<h2>⏰ Tu suscripción se venció</h2>
+<p>Renueva para seguir usando la app. $25.000 al mes el dueño y una ruta, cada ruta extra $25.000.</p>
+<a href="https://wa.me/57${MI_WHATSAPP_COBRO}?text=${encodeURIComponent('Hola, soy de '+mi.nombre+'. Quiero renovar mi suscripción de Cobro.')}" target="_blank">
+<button>💬 Renovar por WhatsApp</button></a>
+<button class="rojo" onclick="salir()">Cerrar sesión</button></div>`;
+return;}
+if(mi.nombre!=='Mi empresa'&&dias<=2&&!document.getElementById('avisoVence')){
+const a=document.createElement('div');a.id='avisoVence';a.className='card';
+a.innerHTML=`⚠️ Tu suscripción se vence en ${dias} día(s).
+<a href="https://wa.me/57${MI_WHATSAPP_COBRO}?text=${encodeURIComponent('Hola, soy de '+mi.nombre+'. Quiero renovar mi suscripción de Cobro.')}" target="_blank">
+<button>💬 Renovar por WhatsApp</button></a>`;
+document.getElementById('main').prepend(a);}
+if(mi.nombre==='Mi empresa'&&cob.rol=='admin'&&!document.getElementById('panelSuscripciones')){
+const z=document.createElement('div');z.id='panelSuscripciones';z.className='card';
+z.innerHTML='<b>👑 Suscripciones vendidas</b><div id="listaEmpresas">Cargando...</div>';
+document.getElementById('main').appendChild(z);
+pintarEmpresas();}
+},800);
+window.pintarEmpresas=async()=>{
+let emps=await get("empresas");
+document.getElementById('listaEmpresas').innerHTML=emps
+.filter(e=>e.nombre!=='Mi empresa')
+.map(e=>`<div class="item"><b>${e.nombre}</b><br>
+<small>${e.dueno_email||''} · Rutas pagadas: ${e.rutas||1}<br>
+Paga hasta: ${e.suscripcion_hasta||'sin fecha'}</small><br>
+<button onclick="alargarEmpresa('${e.id}','${e.suscripcion_hasta||''}')">➕ 30 días</button>
+<button class="azul" onclick="sumarRuta('${e.id}',${e.rutas||1})">➕ 1 ruta</button></div>`).join('')
+||'<p>Todavía nadie se ha registrado.</p>';};
+window.alargarEmpresa=async(id,fecha)=>{
+let base=new Date(fecha&&fecha>new Date().toISOString().slice(0,10)?fecha:new Date());
+base.setDate(base.getDate()+30);
+await patch("empresas",id,{suscripcion_hasta:base.toISOString().slice(0,10),activo:true});
+alert('30 días agregados ✅');pintarEmpresas();};
+window.sumarRuta=async(id,rutas)=>{
+await patch("empresas",id,{rutas:rutas+1});
+alert('Ruta agregada ✅');pintarEmpresas();};
+const crearCobradorOriginal=window.crearCobrador;
+window.crearCobrador=async()=>{
+if(window.miEmpresa&&window.miEmpresa.nombre!=='Mi empresa'){
+let cobs=await get("cobradores");
+let rutas=cobs.filter(c=>c.empresa_id==window.miEmpresa.id&&c.rol!='admin').length;
+if(rutas>=(window.miEmpresa.rutas||1))
+return alert('Ya tienes tus rutas pagadas completas. Cada ruta extra cuesta $25.000, renueva por WhatsApp.');}
+crearCobradorOriginal();};
 </script></body></html>
