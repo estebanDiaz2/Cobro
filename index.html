@@ -490,19 +490,29 @@ Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
 <button onclick="anotarClave('${u.id}')">🔑 Anotar contraseña</button>
 ${u.id==cob.id?'':`<button style="background:#b91c1c;color:#fff" onclick="eliminarCobrador('${u.id}','${(u.nombre||'').replace(/'/g,'')}')">🗑️ Eliminar</button>`}
 </div>`).join('')||'<p>No tienes cobradores.</p>';};
-</script>
-<script>
-// SUSCRIPCIONES COMO BOTON DEL MENU
-setInterval(()=>{
-let p=document.getElementById('panelSuscripciones');
-if(!p||document.getElementById('btnSuscripciones'))return;
-p.className='card sec';p.id='sSuscripciones';
-p.innerHTML='<div id="listaEmpresas">Cargando...</div>';
-let b=document.createElement('button');
-b.id='btnSuscripciones';b.className='menu';
-b.textContent='👑 Suscripciones vendidas ▾';
-b.onclick=()=>{abrir('sSuscripciones');pintarEmpresas();};
-let app=document.getElementById('app');
-app.appendChild(b);app.appendChild(p);
-},800);
+</script><script>
+// SUSCRIPCIONES: SOLO PARA LA PRIMERA EMPRESA CREADA (TU)
+setInterval(async()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin'||!cob.empresa_id)return;
+if(document.getElementById('btnSuscripciones'))return;
+let emps=await get("empresas");
+if(!emps.length)return;
+let ordenadas=[...emps].sort((a,b)=>
+String(a.creado||a.created_at||a.id).localeCompare(String(b.creado||b.created_at||b.id)));
+if(ordenadas[0].id!=cob.empresa_id)return;
+let app=document.getElementById('app');if(!app)return;
+app.insertAdjacentHTML('beforeend',`
+<button class="menu" id="btnSuscripciones" onclick="abrir('sSuscripciones');pintarEmpresas()">👑 Suscripciones vendidas ▾</button>
+<div class="card sec" id="sSuscripciones"><div id="listaEmpresas">Cargando...</div></div>`);
+},1000);
+window.pintarEmpresas=async()=>{
+let emps=await get("empresas");
+document.getElementById('listaEmpresas').innerHTML=emps
+.filter(e=>e.id!=cob.empresa_id)
+.map(e=>`<div class="item"><b>${e.nombre}</b><br>
+<small>${e.dueno_email||''} · Rutas pagadas: ${e.rutas||1}<br>
+Paga hasta: ${e.suscripcion_hasta||'sin fecha'}</small><br>
+<button onclick="alargarEmpresa('${e.id}','${e.suscripcion_hasta||''}')">➕ 30 días</button>
+<button class="azul" onclick="sumarRuta('${e.id}',${e.rutas||1})">➕ 1 ruta</button></div>`).join('')
+||'<p>Todavía nadie se ha registrado.</p>';};
 </script></body></html>
