@@ -363,4 +363,42 @@ return `<div class="item"><b>${i+1}. ${c.nombre||'Cliente'}</b><br>
 <small>${c.negocio||''} · ${c.direccion||''} · ${c.celular||''}<br>
 Cuota: ${pl(p.valor_cuota)} ${p.frecuencia} · Debe: <b>${pl(p.total-pagado(p))}</b></small></div>`;}).join('')
 ||'<p>Ese cobrador no tiene ruta ese día.</p>';};
+</script>
+<script>
+// PRESTAMOS DE MIS COBRADORES (PARA TODO ADMINISTRADOR)
+window.esAdmin=()=>typeof cob!=='undefined'&&cob&&
+String(cob.rol||'').toLowerCase().includes('admin');
+setInterval(()=>{
+if(!esAdmin())return;
+if(document.getElementById('sPresCobs'))return;
+document.getElementById('app').insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sPresCobs');pintarPresCobs()">💵 Préstamos de mis cobradores ▾</button>
+<div class="card sec" id="sPresCobs">
+<select id="selCobPres" onchange="pintarPresCobs()"></select>
+<div id="listaPresCobs"></div></div>`);
+llenarSelPresCobs();},800);
+window.llenarSelPresCobs=async()=>{
+let cobs=await get("cobradores");
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+document.getElementById('selCobPres').innerHTML=
+'<option value="">Todos mis cobradores</option>'+
+mios.map(u=>`<option value="${u.id}">${u.nombre}${u.id==cob.id?' (yo)':''}</option>`).join('');};
+window.pintarPresCobs=async()=>{
+let sel=document.getElementById('selCobPres');
+if(sel.options.length<=1)await llenarSelPresCobs();
+let cobs=await get("cobradores");
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+let ids=mios.map(u=>u.id);
+let pres=await get("prestamos"),clis=await get("clientes"),pags=await get("pagos");
+let lista=pres.filter(p=>ids.includes(p.cobrador_id)&&(!sel.value||p.cobrador_id==sel.value));
+document.getElementById('listaPresCobs').innerHTML=lista.map(p=>{
+let c=clis.find(x=>x.id==p.cliente_id)||{};
+let u=mios.find(x=>x.id==p.cobrador_id)||{};
+let pagado=pags.filter(x=>x.prestamo_id==p.id).reduce((s,x)=>s+Number(x.monto||0),0);
+let debe=Number(p.total||0)-pagado;
+return `<div class="item"><b>${c.nombre||'Cliente'}</b> · ${pl(p.monto)}<br>
+<small>Cobrador: <b>${u.nombre||'—'}</b><br>
+${p.frecuencia||''} · Día: ${p.dia_cobro?DIAS[p.dia_cobro]:'sin día'} · Fecha: ${p.fecha_inicio||''}<br>
+Cuota: ${pl(p.valor_cuota)} · Debe: <b>${pl(debe)}</b> ${debe<=0?'✅ pagado':''}</small></div>`;}).join('')
+||'<p>No hay préstamos de tus cobradores.</p>';};
 </script></body></html>
