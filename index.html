@@ -386,4 +386,29 @@ window.verPanel=id=>{
 let e=document.getElementById(x);if(e)e.style.display=(x==id&&e.style.display=='none')?'block':'none';});
 let e=document.getElementById(id);
 if(e&&e.style.display=='block')e.scrollIntoView({behavior:'smooth'});};
+</script>
+<script>
+// ARREGLO: BOTONES IGUALES A LOS DEMAS
+window.verPanel=id=>{
+['panelEditarPrestamos','panelRutas'].forEach(x=>{
+let e=document.getElementById(x);if(!e)return;
+e.dataset.abierto=(x==id&&e.dataset.abierto!='1')?'1':'0';
+e.style.display=e.dataset.abierto=='1'?'block':'none';});
+let e=document.getElementById(id);
+if(e&&e.dataset.abierto=='1')e.scrollIntoView({behavior:'smooth'});};
+setInterval(()=>{
+let m=document.getElementById('menuPaneles');
+if(m&&!m.dataset.arreglado){
+m.dataset.arreglado='1';m.className='';m.style.cssText='';
+m.innerHTML=`
+<button onclick="verPanel('panelEditarPrestamos')" style="width:100%;background:#14532d;color:#fff;text-align:left;padding:16px;border-radius:12px;margin:6px 0;font-size:17px">✏️ Editar préstamos ▾</button>
+<button onclick="verPanel('panelRutas')" style="width:100%;background:#14532d;color:#fff;text-align:left;padding:16px;border-radius:12px;margin:6px 0;font-size:17px">🛵 Rutas de mis cobradores ▾</button>`;
+let liq=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Liquidación'));
+if(liq)liq.parentNode.insertBefore(m,liq);}
+['panelEditarPrestamos','panelRutas'].forEach(x=>{
+let e=document.getElementById(x);
+if(e&&e.dataset.abierto!='1')e.style.display='none';});
+let cc=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()=='Crear cobrador');
+if(cc){cc.style.position='static';cc.style.width='100%';}
+},500);
 </script></body></html>
