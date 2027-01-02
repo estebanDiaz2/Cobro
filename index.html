@@ -692,22 +692,116 @@ d.innerHTML='<small>🟢 Diario 🔵 Semanal 🟣 Quincenal 🟠 Mensual<br>'+
 '🟡 Se pasó de las cuotas &nbsp; 🔴 6 meses sin abonar</small>';
 s.prepend(d);}});
 },800);
-  </script>
+</script>
 <script>
-// MENU SECRETARIA (PARA TODO ADMINISTRADOR)
+// SECRETARIA + LIQUIDACIONES + COBRADO HOY + BASES (TODO JUNTO)
+const esAdminOSec=()=>typeof cob!=='undefined'&&cob&&
+['admin','secretaria'].includes(cob.rol);
+// El cobrador envía la liquidación, queda pendiente
+window.liquidar=async()=>{
+let h=cuentas(),n=h.c-h.g-h.p;
+let hoyL=liq.filter(l=>l.cobrador_id==cob.id&&l.fecha==hoy());
+if(hoyL.some(l=>l.estado=='aprobada'))
+return alert('La liquidación de hoy ya fue autorizada ✅');
+if(hoyL.some(l=>l.estado=='pendiente'))
+return alert('Ya enviaste la liquidación de hoy.\nEstá esperando autorización.');
+if(!confirm('¿Enviar la liquidación de hoy?\nCobrado: '+pl(h.c)+
+'\nPrestado: '+pl(h.p)+'\nGastos: '+pl(h.g)+
+'\nDebes entregar: '+pl(n)))return;
+await post('liquidaciones',{cobrador_id:cob.id,fecha:hoy(),
+cobrado:h.c,prestado:h.p,gastos:h.g,entregado:n,estado:'pendiente'});
+alert('Liquidación enviada 📩\nQueda pendiente de autorización.');
+cargar();};
+// Menús: autorizar, cobrado hoy y bases (admin y secretaria)
 setInterval(()=>{
-if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
-if(document.getElementById('sSecretaria'))return;
-document.getElementById('app').insertAdjacentHTML('beforeend',`
+if(!esAdminOSec())return;
+let app=document.getElementById('app');if(!app)return;
+if(!document.getElementById('sAutorizarLiq'))
+app.insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sAutorizarLiq');pintarLiqPendientes()">✅ Autorizar liquidaciones ▾</button>
+<div class="card sec" id="sAutorizarLiq"><div id="listaLiqPendientes">Cargando...</div></div>`);
+if(!document.getElementById('sCobroHoy'))
+app.insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sCobroHoy');pintarCobroHoy()">💰 Cobrado hoy por cobrador ▾</button>
+<div class="card sec" id="sCobroHoy"><div id="listaCobroHoy">Cargando...</div></div>`);
+if(!document.getElementById('sBases'))
+app.insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sBases');pintarBases()">💵 Base de las rutas ▾</button>
+<div class="card sec" id="sBases"><div id="listaBases">Cargando...</div></div>`);
+if(cob.rol=='admin'&&!document.getElementById('sSecretaria'))
+app.insertAdjacentHTML('beforeend',`
 <button class="menu" onclick="abrir('sSecretaria');pintarSecretaria()">🗂️ Secretaria ▾</button>
 <div class="card sec" id="sSecretaria">
 <b>Crear inicio de sesión de la secretaria</b>
 <input id="secNombre" placeholder="Nombre de la secretaria">
-<input id="secCuenta" placeholder="Usuario, sin espacios. Ej: secretaria1">
+<input id="secCuenta" placeholder="Usuario, sin espacios. Ej: secretaria">
 <input id="secClave" placeholder="Contraseña que tú escoges, mínimo 6">
 <button onclick="crearSecretaria()">🗂️ Crear secretaria</button>
 <hr><div id="listaSecretaria">Cargando...</div></div>`);
 },800);
+window.pintarLiqPendientes=async()=>{
+let cobs=await get('cobradores'),liqs=await get('liquidaciones');
+if(!Array.isArray(cobs))cobs=[];if(!Array.isArray(liqs))liqs=[];
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+let ids=mios.map(u=>u.id);
+let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').reverse();
+document.getElementById('listaLiqPendientes').innerHTML=pend.map(l=>{
+let u=mios.find(x=>x.id==l.cobrador_id)||{};
+return `<div class="item"><b>${u.nombre||'Cobrador'}</b> · ${l.fecha}<br>
+<small>Cobrado: ${pl(l.cobrado)}<br>Prestado: ${pl(l.prestado)}<br>
+Gastos: ${pl(l.gastos)}<br>Debe entregar: <b>${pl(l.entregado)}</b></small><br>
+<button onclick="resolverLiq('${l.id}','aprobada')">✅ Autorizar</button>
+<button style="background:#b91c1c;color:#fff" onclick="resolverLiq('${l.id}','rechazada')">❌ Rechazar</button>
+</div>`;}).join('')||'<p>No hay liquidaciones esperando autorización.</p>';};
+window.resolverLiq=async(id,estado)=>{
+if(!esAdminOSec())return alert('No puedes autorizar liquidaciones.');
+if(!confirm(estado=='aprobada'?'¿Autorizar esta liquidación?':
+'¿Rechazarla? El cobrador tendrá que enviarla otra vez.'))return;
+await patch('liquidaciones',id,{estado});
+alert(estado=='aprobada'?'Liquidación autorizada ✅':'Liquidación rechazada ❌');
+await cargar();pintarLiqPendientes();};
+window.pintarCobroHoy=async()=>{
+let cobs=await get('cobradores'),pags=await get('pagos'),
+pres=await get('prestamos'),gass=await get('gastos');
+let mios=cobs.filter(u=>(!cob.empresa_id||u.empresa_id==cob.empresa_id)&&u.rol!='secretaria');
+document.getElementById('listaCobroHoy').innerHTML=
+`<p><b>Hoy ${hoy()}</b></p>`+mios.map(u=>{
+let c=pags.filter(x=>x.cobrador_id==u.id&&esHoy(x.creado)).reduce((s,x)=>s+ +x.monto,0);
+let p=pres.filter(x=>x.cobrador_id==u.id&&(esHoy(x.creado)||x.fecha_inicio==hoy())).reduce((s,x)=>s+ +x.monto,0);
+let g=gass.filter(x=>x.cobrador_id==u.id&&esHoy(x.creado)).reduce((s,x)=>s+ +x.monto,0);
+return `<div class="item"><b>${u.nombre}</b>${u.id==cob.id?' (yo)':''}<br>
+<small>Cobrado hoy: <b>${pl(c)}</b><br>
+Prestado hoy: ${pl(p)} · Gastos: ${pl(g)}<br>
+Debe tener: <b>${pl(c-p-g)}</b></small></div>`;}).join('');};
+window.ponerBase=async(id,nombre,actual)=>{
+if(!esAdminOSec())return alert('Solo el administrador o la secretaria pueden poner la base.');
+let v=prompt('Base de la ruta de '+nombre+', así: 500000',actual||'');
+if(v===null)return;
+let base=Number(String(v).replace(/[^\d]/g,''));
+if(!confirm('¿Dejar la base de '+nombre+' en '+pl(base)+'?'))return;
+await patch('cobradores',id,{base});
+alert('Base guardada ✅');await cargar();pintarBases();};
+window.pintarBases=async()=>{
+let cobs=await get('cobradores'),pags=await get('pagos'),
+pres=await get('prestamos'),gass=await get('gastos'),liqs=await get('liquidaciones');
+if(!Array.isArray(liqs))liqs=[];
+let mios=cobs.filter(u=>(!cob.empresa_id||u.empresa_id==cob.empresa_id)&&u.rol!='secretaria');
+document.getElementById('listaBases').innerHTML=
+'<p><small>La base es la plata con la que arranca cada ruta.</small></p>'+
+mios.map(u=>{
+let base=+u.base||0;
+let cobrado=pags.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
+let capital=pres.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
+let gastos=gass.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
+let entregado=liqs.filter(x=>x.cobrador_id==u.id&&(!x.estado||x.estado=='aprobada'))
+.reduce((s,x)=>s+ +x.entregado,0);
+return `<div class="item"><b>${u.nombre||'Sin nombre'}</b>${u.id==cob.id?' (yo)':''}<br>
+<small>Base: <b>${base?pl(base):'⚠️ sin base'}</b><br>
+Cobrado total: ${pl(cobrado)} · Prestado: ${pl(capital)}<br>
+Gastos: ${pl(gastos)} · Entregado: ${pl(entregado)}<br>
+Caja que debe tener: <b>${pl(base+cobrado-capital-gastos-entregado)}</b></small><br>
+<button onclick="ponerBase('${u.id}','${u.nombre}',${base})">💵 Poner base</button>
+</div>`;}).join('');};
 window.crearSecretaria=async()=>{
 if(cob.rol!='admin')return alert('Solo el administrador puede crear la secretaria.');
 let nombre=$('secNombre').value.trim();
@@ -735,8 +829,7 @@ alert('Secretaria creada ✅\nUsuario: '+cuenta+'\nContraseña: '+clave);
 pintarSecretaria();};
 window.cambiarRol=async(id,rol,nombre)=>{
 if(cob.rol!='admin')return alert('Solo el administrador puede hacer eso.');
-if(!confirm(rol=='secretaria'
-?'¿Volver secretaria a '+nombre+'?'
+if(!confirm(rol=='secretaria'?'¿Volver secretaria a '+nombre+'?'
 :'¿Quitarle lo de secretaria a '+nombre+'?'))return;
 await patch('cobradores',id,{rol});
 alert('Listo ✅');pintarSecretaria();};
@@ -754,14 +847,14 @@ alert('Contraseña cambiada ✅\nNueva contraseña: '+clave);
 pintarSecretaria();};
 window.pintarSecretaria=async()=>{
 let cobs=await get('cobradores'),liqs=await get('liquidaciones');
+if(!Array.isArray(cobs))cobs=[];if(!Array.isArray(liqs))liqs=[];
 let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
 let ids=mios.map(u=>u.id);
 let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').length;
 let sec=mios.find(u=>u.rol=='secretaria');
 document.getElementById('listaSecretaria').innerHTML=
 `<p>${sec?'Secretaria actual: <b>'+sec.nombre+'</b>':'⚠️ Todavía no tienes secretaria.'}<br>
-<small>Liquidaciones esperando tu autorización: <b>${pend}</b><br>
-La secretaria puede revisar lo cobrado, pero autorizar solo puedes tú.</small></p>`+
+<small>Liquidaciones pendientes: <b>${pend}</b></small></p>`+
 mios.filter(u=>u.id!=cob.id&&u.rol!='admin').map(u=>`
 <div class="item"><b>${u.nombre||'Sin nombre'}</b>
 ${u.rol=='secretaria'?'· 🗂️ Secretaria':''}<br>
@@ -772,43 +865,4 @@ ${u.rol=='secretaria'
 <button class="azul" onclick="cambiarRol('${u.id}','cobrador','${u.nombre}')">Quitar secretaria</button>`
 :`<button class="azul" onclick="cambiarRol('${u.id}','secretaria','${u.nombre}')">🗂️ Hacer secretaria</button>`}
 </div>`).join('');};
-</script><script>
-// BASE MANUAL DE CADA RUTA (PARA TODO ADMINISTRADOR)
-setInterval(()=>{
-if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
-if(document.getElementById('sBases'))return;
-document.getElementById('app').insertAdjacentHTML('beforeend',`
-<button class="menu" onclick="abrir('sBases');pintarBases()">💵 Base de las rutas ▾</button>
-<div class="card sec" id="sBases"><div id="listaBases">Cargando...</div></div>`);
-},800);
-window.ponerBase=async(id,nombre,actual)=>{
-if(cob.rol!='admin')return alert('Solo el administrador puede poner la base.');
-let v=prompt('Base de la ruta de '+nombre+', así: 500000',actual||'');
-if(v===null)return;
-let base=Number(String(v).replace(/[^\d]/g,''));
-if(!confirm('¿Dejar la base de '+nombre+' en '+pl(base)+'?'))return;
-await patch('cobradores',id,{base});
-alert('Base guardada ✅');await cargar();pintarBases();};
-window.pintarBases=async()=>{
-let cobs=await get('cobradores'),pags=await get('pagos'),
-pres=await get('prestamos'),gass=await get('gastos'),liqs=await get('liquidaciones');
-let mios=cobs.filter(u=>(!cob.empresa_id||u.empresa_id==cob.empresa_id)&&u.rol!='secretaria');
-document.getElementById('listaBases').innerHTML=
-'<p><small>La base es la plata con la que arranca cada ruta. '+
-'Solo el administrador la puede poner o cambiar.</small></p>'+
-mios.map(u=>{
-let base=+u.base||0;
-let cobrado=pags.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
-let capital=pres.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
-let gastos=gass.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
-let entregado=liqs.filter(x=>x.cobrador_id==u.id&&(!x.estado||x.estado=='aprobada'))
-.reduce((s,x)=>s+ +x.entregado,0);
-let caja=base+cobrado-capital-gastos-entregado;
-return `<div class="item"><b>${u.nombre||'Sin nombre'}</b>${u.id==cob.id?' (yo)':''}<br>
-<small>Base: <b>${base?pl(base):'⚠️ sin base'}</b><br>
-Cobrado total: ${pl(cobrado)} · Prestado: ${pl(capital)}<br>
-Gastos: ${pl(gastos)} · Entregado en liquidaciones: ${pl(entregado)}<br>
-Caja que debe tener: <b>${pl(caja)}</b></small><br>
-<button onclick="ponerBase('${u.id}','${u.nombre}',${base})">💵 Poner base</button>
-</div>`;}).join('');};
-</script></body></html>
+            </script></body></html>
