@@ -920,4 +920,39 @@ ${detallePagos||'<p><small>No cobró pagos ese día.</small></p>'}
 <button onclick="resolverLiq('${l.id}','aprobada','${l.cobrador_id}')">✅ Autorizar</button>
 <button style="background:#b91c1c;color:#fff" onclick="resolverLiq('${l.id}','rechazada','${l.cobrador_id}')">❌ Rechazar</button>
 </div>`;}).join('')||'<p>No hay liquidaciones esperando autorización.</p>';};
+</script>
+<script>
+// CREAR SECRETARIA CORREGIDO PARA TODO ADMINISTRADOR
+window.crearSecretaria=async()=>{
+if(cob.rol!='admin')return alert('Solo el administrador puede crear la secretaria.');
+let nombre=$('secNombre').value.trim();
+let cuenta=$('secCuenta').value.trim().replace(/\s/g,'').toLowerCase();
+let clave=$('secClave').value.trim();
+if(!nombre||!cuenta||!clave)return alert('Falta nombre, usuario o contraseña.');
+if(clave.length<6)return alert('La contraseña debe tener mínimo 6 caracteres.');
+let cobs=await get('cobradores');
+if(!Array.isArray(cobs))cobs=[];
+let mios=cobs.filter(u=>u.empresa_id==cob.empresa_id);
+if(mios.some(u=>u.rol=='secretaria'))
+return alert('Ya tienes una secretaria. Primero quítale lo de secretaria a la actual.');
+alert('Creando...');
+let r=await fetch(U+"/functions/v1/Crear-cobrador",{method:"POST",
+headers:{...H,"Content-Type":"application/json"},
+body:JSON.stringify({nombre:nombre,cuenta:cuenta,clave:clave})});
+let t=await r.text();
+let nuevos=await get('cobradores');
+if(!Array.isArray(nuevos))nuevos=[];
+// Se busca por el usuario, que es único, no por el nombre
+let nueva=nuevos.find(u=>String(u.usuario||'').toLowerCase().includes(cuenta));
+if(!nueva)return alert('No se pudo crear: '+t);
+await patch('cobradores',nueva.id,
+{rol:'secretaria',clave_visible:clave,empresa_id:cob.empresa_id});
+// Se confirma que sí quedó marcada
+let revisar=await get('cobradores');
+let ok=(Array.isArray(revisar)?revisar:[]).find(u=>u.id==nueva.id);
+if(!ok||ok.rol!='secretaria'||ok.empresa_id!=cob.empresa_id)
+return alert('La cuenta se creó pero no quedó como secretaria.\n'+
+'Usuario: '+cuenta+'\nAvísame para revisarlo.');
+alert('Secretaria creada ✅\nUsuario: '+cuenta+'\nContraseña: '+clave);
+pintarSecretaria();};
 </script></body></html>
