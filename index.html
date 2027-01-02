@@ -51,7 +51,7 @@ $("app").innerHTML=`
 <button class="menu" onclick="abrir('sNuevo')">➕ Crear crédito ▾</button>
 <div class="card sec" id="sNuevo"><input id="cn" placeholder="Nombre"><input id="cc" placeholder="Celular">
 <input id="cd" placeholder="Dirección"><input id="cneg" placeholder="Negocio"><hr>${formCredito(1)}
-<button onclick="nuevo()">Guardar cliente y préstamo</button></div>
+<button onclick="nuevo()">Guaardar cliente y préstamo</button></div>
 <button class="menu" onclick="abrir('sRe')">🔁 Prestarle otra vez ▾</button>
 <div class="card sec" id="sRe"><input id="buscar" placeholder="Buscar nombre, celular o negocio" oninput="llenar()">
 <select id="pcli"></select>${formCredito(2)}<button class="azul" onclick="represtar()">Guardar nuevo préstamo</button></div>
@@ -1091,5 +1091,12 @@ let ok=permitidos.some(p=>b.textContent.includes(p));
 b.style.display=ok?'':'none';
 if(!ok){let sec=b.nextElementSibling;
 if(sec&&sec.classList.contains('sec'))sec.style.display='none';}});
+  // ESCONDER EL RESUMEN DE RUTA A LA SECRETARIA
+let tarjeta=[...document.querySelectorAll('div')]
+.filter(d=>d.textContent.includes('Capital prestado')&&
+d.textContent.includes('Cartera por cobrar')&&
+!d.querySelector('button.menu'))
+.sort((a,b)=>a.textContent.length-b.textContent.length)[0];
+if(tarjeta)tarjeta.style.display='none';
 },500);
 </script></body></html>
