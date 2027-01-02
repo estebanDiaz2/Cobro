@@ -1093,49 +1093,7 @@ b.style.display=ok?'':'none';
 if(!ok){let sec=b.nextElementSibling;
 if(sec&&sec.classList.contains('sec'))sec.style.display='none';}});
   // ESCONDER EL RESUMEN DE RUTA A LA SECRETARIA
-let tarjeta=[...document.querySelectorAll('div')]
-.filter(d=>d.textContent.includes('Capital prestado')&&
-d.textContent.includes('Cartera por cobrar')&&
-!d.textContent.includes('Cerrar sesión')&&
-!d.querySelector('button.menu'))
-.sort((a,b)=>a.textContent.length-b.textContent.length)[0];
-if(tarjeta)tarjeta.style.display='none';
-},500);
-</script<script>
-// PAGO PARCIAL: PREGUNTAR CUANTO DIO EL CLIENTE
-if(!window._pagoParcial){
-window._pagoParcial=true;
-let fetchOriginal=window.fetch;
-let diferenciaPago=0;
-window.fetch=async function(url,opciones={}){
-try{
-let u=String(url);
-let metodo=(opciones.method||'GET').toUpperCase();
-// Al registrar el pago, preguntar cuanto dio
-if(u.includes('/pagos')&&metodo=='POST'&&opciones.body){
-let datos=JSON.parse(opciones.body);
-let fila=Array.isArray(datos)?datos[0]:datos;
-if(fila&&fila.monto){
-let cuota=+fila.monto;
-let respuesta=prompt('¿Cuánto dio el cliente?\nCuota completa: $'+
-cuota.toLocaleString('es-CO'),cuota);
-if(respuesta===null)throw new Error('Pago cancelado');
-let dio=+String(respuesta).replace(/[^\d]/g,'');
-if(!dio||dio<=0){alert('Escribe un valor válido');throw new Error('Valor inválido');}
-diferenciaPago=cuota-dio;
-fila.monto=dio;
-opciones.body=JSON.stringify(datos);
-}}
-// Ajustar el saldo: solo baja lo que realmente dio
-if(u.includes('/prestamos')&&metodo=='PATCH'&&opciones.body&&diferenciaPago){
-let datos=JSON.parse(opciones.body);
-if(datos.saldo!==undefined)datos.saldo=+datos.saldo+diferenciaPago;
-if(datos.pagado!==undefined)datos.pagado=+datos.pagado-diferenciaPago;
-opciones.body=JSON.stringify(datos);
-diferenciaPago=0;
-}
-}catch(e){if(e.message=='Pago cancelado'||e.message=='Valor inválido')throw e;}
-return fetchOriginal(url,opciones);
-};}
+let r=document.getElementById('resumen');
+if(r)r.style.display='none';
 </script>
 </body></html>
