@@ -161,6 +161,7 @@ async function represtar(){if(!$("pcli").value)return alert("Busca el cliente");
 if(await guardarPre($("pcli").value,2)){alert("Préstamo guardado ✅");cargar()}}
 async function pagar(id,m){if(confirm("¿Registrar pago de "+pl(m)+"?")){
 await post("pagos",{prestamo_id:id,cobrador_id:cob.id,monto:m});cargar()}}
+await post("pagos",{prestamo_id:id,cobrador_id:cob.id,monto:m});cargar()}}
 async function addGasto(){if(!$("gmon").value)return alert("Escribe cuánto gastaste");
 await post("gastos",{cobrador_id:cob.id,categoria:$("gcat").value,concepto:$("gcon").value,monto:+$("gmon").value});
 $("gcon").value="";$("gmon").value="";cargar()}
