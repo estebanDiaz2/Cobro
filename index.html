@@ -771,4 +771,43 @@ ${u.rol=='secretaria'
 <button class="azul" onclick="cambiarRol('${u.id}','cobrador','${u.nombre}')">Quitar secretaria</button>`
 :`<button class="azul" onclick="cambiarRol('${u.id}','secretaria','${u.nombre}')">🗂️ Hacer secretaria</button>`}
 </div>`).join('');};
+</script><script>
+// BASE MANUAL DE CADA RUTA (PARA TODO ADMINISTRADOR)
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('sBases'))return;
+document.getElementById('app').insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sBases');pintarBases()">💵 Base de las rutas ▾</button>
+<div class="card sec" id="sBases"><div id="listaBases">Cargando...</div></div>`);
+},800);
+window.ponerBase=async(id,nombre,actual)=>{
+if(cob.rol!='admin')return alert('Solo el administrador puede poner la base.');
+let v=prompt('Base de la ruta de '+nombre+', así: 500000',actual||'');
+if(v===null)return;
+let base=Number(String(v).replace(/[^\d]/g,''));
+if(!confirm('¿Dejar la base de '+nombre+' en '+pl(base)+'?'))return;
+await patch('cobradores',id,{base});
+alert('Base guardada ✅');await cargar();pintarBases();};
+window.pintarBases=async()=>{
+let cobs=await get('cobradores'),pags=await get('pagos'),
+pres=await get('prestamos'),gass=await get('gastos'),liqs=await get('liquidaciones');
+let mios=cobs.filter(u=>(!cob.empresa_id||u.empresa_id==cob.empresa_id)&&u.rol!='secretaria');
+document.getElementById('listaBases').innerHTML=
+'<p><small>La base es la plata con la que arranca cada ruta. '+
+'Solo el administrador la puede poner o cambiar.</small></p>'+
+mios.map(u=>{
+let base=+u.base||0;
+let cobrado=pags.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
+let capital=pres.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
+let gastos=gass.filter(x=>x.cobrador_id==u.id).reduce((s,x)=>s+ +x.monto,0);
+let entregado=liqs.filter(x=>x.cobrador_id==u.id&&(!x.estado||x.estado=='aprobada'))
+.reduce((s,x)=>s+ +x.entregado,0);
+let caja=base+cobrado-capital-gastos-entregado;
+return `<div class="item"><b>${u.nombre||'Sin nombre'}</b>${u.id==cob.id?' (yo)':''}<br>
+<small>Base: <b>${base?pl(base):'⚠️ sin base'}</b><br>
+Cobrado total: ${pl(cobrado)} · Prestado: ${pl(capital)}<br>
+Gastos: ${pl(gastos)} · Entregado en liquidaciones: ${pl(entregado)}<br>
+Caja que debe tener: <b>${pl(caja)}</b></small><br>
+<button onclick="ponerBase('${u.id}','${u.nombre}',${base})">💵 Poner base</button>
+</div>`;}).join('');};
 </script></body></html>
