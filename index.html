@@ -843,4 +843,36 @@ await patch('cobradores',cobradorId,{base:0});
 alert(estado=='aprobada'?'Liquidación autorizada ✅\nBase en $0, póngale la nueva.'
 :'Liquidación rechazada ❌');
 await cargar();pintarLiqPendientes();};
-</script></body></html>
+</script>
+<script>
+// AL AUTORIZAR SE VEN LOS CREDITOS CREADOS ESE DIA
+window.pintarLiqPendientes=async()=>{
+let cobs=await get('cobradores'),liqs=await get('liquidaciones'),
+pres=await get('prestamos'),clis=await get('clientes');
+if(!Array.isArray(cobs))cobs=[];if(!Array.isArray(liqs))liqs=[];
+if(!Array.isArray(pres))pres=[];if(!Array.isArray(clis))clis=[];
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+let ids=mios.map(u=>u.id);
+let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').reverse();
+document.getElementById('listaLiqPendientes').innerHTML=pend.map(l=>{
+let u=mios.find(x=>x.id==l.cobrador_id)||{};
+let nuevos=pres.filter(p=>p.cobrador_id==l.cobrador_id&&p.fecha_inicio==l.fecha);
+let detalle=nuevos.map(p=>{
+let c=clis.find(x=>x.id==p.cliente_id)||{};
+let interes=+p.total- +p.monto;
+let porc=p.monto?Math.round(interes/p.monto*100):0;
+return `<div class="item"><b>${c.nombre||'Cliente'}</b><br>
+<small>Prestó: ${pl(p.monto)}<br>
+Interés: ${interes>0?pl(interes)+' ('+porc+'%)':'⚠️ SIN INTERÉS'}<br>
+Total a cobrar: <b>${pl(p.total)}</b> · Cuota: ${pl(p.cuota)}<br>
+${p.dias} días · ${p.tipo||''}</small></div>`;}).join('');
+return `<div class="item"><b>${u.nombre||'Cobrador'}</b> · ${l.fecha}<br>
+<small>Base: ${pl(l.base||0)}<br>+ Cobrado: ${pl(l.cobrado)}<br>
+− Prestado: ${pl(l.prestado)}<br>− Gastos: ${pl(l.gastos)}<br>
+Debe entregar: <b>${pl(l.entregado)}</b></small>
+<hr><b>Créditos creados ese día: ${nuevos.length}</b>
+${detalle||'<p><small>No creó créditos ese día.</small></p>'}
+<button onclick="resolverLiq('${l.id}','aprobada','${l.cobrador_id}')">✅ Autorizar</button>
+<button style="background:#b91c1c;color:#fff" onclick="resolverLiq('${l.id}','rechazada','${l.cobrador_id}')">❌ Rechazar</button>
+</div>`;}).join('')||'<p>No hay liquidaciones esperando autorización.</p>';};
+  </script></body></html>
