@@ -1095,6 +1095,7 @@ if(sec&&sec.classList.contains('sec'))sec.style.display='none';}});
 let tarjeta=[...document.querySelectorAll('div')]
 .filter(d=>d.textContent.includes('Capital prestado')&&
 d.textContent.includes('Cartera por cobrar')&&
+!d.textContent.includes('Cerrar sesión')&&
 !d.querySelector('button.menu'))
 .sort((a,b)=>a.textContent.length-b.textContent.length)[0];
 if(tarjeta)tarjeta.style.display='none';
