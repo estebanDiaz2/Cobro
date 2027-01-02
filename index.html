@@ -644,4 +644,51 @@ if(!confirm(estado=='aprobada'?'¿Autorizar esta liquidación?':
 await patch('liquidaciones',id,{estado});
 alert(estado=='aprobada'?'Liquidación autorizada ✅':'Liquidación rechazada ❌');
 await cargar();pintarLiqPendientes();};
-</script></body></html>
+</script>
+<script>
+// COLOR DE LA TARJETA: MODO DE PAGO, AMARILLO Y ROJO
+const COLORES_PAGO={
+diario:['#dcfce7','#16a34a'],
+semanal:['#dbeafe','#2563eb'],
+quincenal:['#f3e8ff','#9333ea'],
+mensual:['#ffedd5','#ea580c']};
+function fechaFinEstimada(p){
+let d=fd(p.fecha_inicio),cuotas=+p.cuotas||0;
+if(p.frecuencia=='diario'){
+let n=0;while(n<cuotas){d.setDate(d.getDate()+1);
+if(d.getDay()!=0)n++;}return d;}
+let dias=p.frecuencia=='semanal'?7:p.frecuencia=='quincenal'?15:30;
+d.setDate(d.getDate()+cuotas*dias);return d;}
+function colorTarjeta(p){
+if(p.total-pagado(p)<=0)return null;
+let abonos=pag.filter(x=>x.prestamo_id==p.id)
+.map(x=>String(x.creado||'').slice(0,10)).sort();
+let ultimo=abonos.length?abonos[abonos.length-1]:p.fecha_inicio;
+let sinAbonar=(fd(hoy())-fd(ultimo))/864e5;
+if(sinAbonar>=182)return['#fee2e2','#dc2626'];
+if(fd(hoy())>fechaFinEstimada(p))return['#fef9c3','#eab308'];
+return COLORES_PAGO[p.frecuencia]||null;}
+setInterval(()=>{
+if(typeof pre==='undefined'||!pre.length)return;
+let rutaItems=[];ord().forEach(c=>pre.filter(p=>p.cliente_id==c.id&&toca(p))
+.forEach(p=>rutaItems.push(p)));
+document.querySelectorAll('#ruta .item').forEach((t,i)=>{
+let col=rutaItems[i]&&colorTarjeta(rutaItems[i]);if(!col)return;
+t.style.background=col[0];t.style.borderLeft='8px solid '+col[1];});
+let q=(document.getElementById('bl')?.value||'').toLowerCase();
+let listaItems=ord().flatMap(c=>pre.filter(p=>p.cliente_id==c.id)
+.filter(p=>((c.nombre||'')+' '+(c.celular||'')+' '+(c.negocio||''))
+.toLowerCase().includes(q)));
+document.querySelectorAll('#lista .item').forEach((t,i)=>{
+let col=listaItems[i]&&colorTarjeta(listaItems[i]);if(!col)return;
+t.style.background=col[0];t.style.borderLeft='8px solid '+col[1];});
+['sRuta','sLista'].forEach(id=>{
+let s=document.getElementById(id);if(!s)return;
+s.querySelector('.leyendaPago')?.remove();
+if(!s.querySelector('.leyendaPago2')){
+let d=document.createElement('div');d.className='leyendaPago2';
+d.innerHTML='<small>🟢 Diario 🔵 Semanal 🟣 Quincenal 🟠 Mensual<br>'+
+'🟡 Se pasó de las cuotas &nbsp; 🔴 6 meses sin abonar</small>';
+s.prepend(d);}});
+},800);
+  </script></body></html>
