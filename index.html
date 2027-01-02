@@ -514,4 +514,27 @@ Paga hasta: ${e.suscripcion_hasta||'sin fecha'}</small><br>
 <button onclick="alargarEmpresa('${e.id}','${e.suscripcion_hasta||''}')">➕ 30 días</button>
 <button class="azul" onclick="sumarRuta('${e.id}',${e.rutas||1})">➕ 1 ruta</button></div>`).join('')
 ||'<p>Todavía nadie se ha registrado.</p>';};
+</script>
+<script>
+// COBRADO HOY POR COBRADOR (SOLO ADMIN)
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('sCobroHoy'))return;
+document.getElementById('app').insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sCobroHoy');pintarCobroHoy()">💰 Cobrado hoy por cobrador ▾</button>
+<div class="card sec" id="sCobroHoy"><div id="listaCobroHoy">Cargando...</div></div>`);
+},800);
+window.pintarCobroHoy=async()=>{
+let cobs=await get("cobradores"),pags=await get("pagos"),
+pres=await get("prestamos"),gass=await get("gastos");
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+document.getElementById('listaCobroHoy').innerHTML=
+`<p><b>Hoy ${hoy()}</b></p>`+mios.map(u=>{
+let c=pags.filter(x=>x.cobrador_id==u.id&&esHoy(x.creado)).reduce((s,x)=>s+ +x.monto,0);
+let p=pres.filter(x=>x.cobrador_id==u.id&&(esHoy(x.creado)||x.fecha_inicio==hoy())).reduce((s,x)=>s+ +x.monto,0);
+let g=gass.filter(x=>x.cobrador_id==u.id&&esHoy(x.creado)).reduce((s,x)=>s+ +x.monto,0);
+return `<div class="item"><b>${u.nombre}</b>${u.id==cob.id?' (yo)':''}<br>
+<small>Cobrado hoy: <b>${pl(c)}</b><br>
+Prestado hoy: ${pl(p)} · Gastos: ${pl(g)}<br>
+Debe tener: <b>${pl(c-p-g)}</b></small></div>`;}).join('');};
 </script></body></html>
