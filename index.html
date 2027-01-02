@@ -627,6 +627,7 @@ document.getElementById('app').insertAdjacentHTML('beforeend',`
 },800);
 window.pintarLiqPendientes=async()=>{
 let cobs=await get('cobradores'),liqs=await get('liquidaciones');
+if(!Array.isArray(cobs))cobs=[];if(!Array.isArray(liqs))liqs=[];
 let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
 let ids=mios.map(u=>u.id);
 let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').reverse();
