@@ -159,9 +159,12 @@ negocio:$("cneg").value,cobrador_id:cob.id,orden:cli.length+1});
 if(await guardarPre(c[0].id,1)){alert("Guardado ✅");cargar()}}
 async function represtar(){if(!$("pcli").value)return alert("Busca el cliente");
 if(await guardarPre($("pcli").value,2)){alert("Préstamo guardado ✅");cargar()}}
-async function pagar(id,m){if(confirm("¿Registrar pago de "+pl(m)+"?")){
-await post("pagos",{prestamo_id:id,cobrador_id:cob.id,monto:m});cargar()}}
-await post("pagos",{prestamo_id:id,cobrador_id:cob.id,monto:m});cargar()}}
+async function pagar(id,m)async function pagar(id,m){
+let r=prompt("¿Cuánto dio el cliente?\nCuota completa: "+pl(m),m);
+if(r===null)return;
+let dio=+String(r).replace(/[^\d]/g,"");
+if(!dio||dio<=0)return alert("Escribe un valor válido");
+await post("pagos",{prestamo_id:id,cobrador_id:cob.id,monto:dio});cargar()}
 async function addGasto(){if(!$("gmon").value)return alert("Escribe cuánto gastaste");
 await post("gastos",{cobrador_id:cob.id,categoria:$("gcat").value,concepto:$("gcon").value,monto:+$("gmon").value});
 $("gcon").value="";$("gmon").value="";cargar()}
