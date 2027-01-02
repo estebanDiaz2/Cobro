@@ -992,4 +992,41 @@ if(!r.ok)return alert('No se pudo cambiar: '+t);
 await patch('cobradores',id,{clave_visible:clave});
 alert('Contraseña cambiada ✅\n'+nombre+' entra ahora con: '+clave);
 pintarClaves();};
-</script></body></html>
+</script>
+<script>
+// CONTRASENAS: SOLO EL ADMINISTRADOR LAS VE Y LAS CAMBIA
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('sClaves'))return;
+document.getElementById('app').insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sClaves');pintarClaves()">🔑 Contraseñas ▾</button>
+<div class="card sec" id="sClaves"><div id="listaClaves">Cargando...</div></div>`);
+},800);
+window.pintarClaves=async()=>{
+if(cob.rol!='admin')return;
+let cobs=await get('cobradores');
+if(!Array.isArray(cobs))cobs=[];
+let mios=cobs.filter(u=>u.empresa_id==cob.empresa_id&&u.id!=cob.id);
+document.getElementById('listaClaves').innerHTML=
+'<p><small>Solo tú ves esto. Los cobradores y la secretaria no.</small></p>'+
+(mios.map(u=>`<div class="item"><b>${u.nombre||'Sin nombre'}</b>
+· ${u.rol=='secretaria'?'🗂️ Secretaria':'Ruta'}<br>
+<small>Usuario: <b>${u.usuario||'—'}</b><br>
+Contraseña: <b>${u.clave_visible||'⚠️ no guardada, cámbiala para verla'}</b></small><br>
+<button onclick="editarClave('${u.id}','${u.nombre}')">🔑 Cambiar contraseña</button>
+</div>`).join('')||'<p>Todavía no tienes cobradores ni secretaria.</p>');};
+window.editarClave=async(id,nombre)=>{
+if(cob.rol!='admin')return alert('Solo el administrador puede cambiar contraseñas.');
+let clave=prompt('Nueva contraseña para '+nombre+', mínimo 6:');
+if(!clave)return;
+clave=clave.trim();
+if(clave.length<6)return alert('Mínimo 6 caracteres.');
+let r=await fetch(U+"/functions/v1/Cambiar-clave",{method:"POST",
+headers:{...H,"Content-Type":"application/json"},
+body:JSON.stringify({id:id,clave:clave})});
+let t=await r.text();
+if(!r.ok)return alert('No se pudo cambiar: '+t);
+await patch('cobradores',id,{clave_visible:clave});
+alert('Contraseña cambiada ✅\n'+nombre+' entra ahora con: '+clave);
+pintarClaves();};
+  </script></body></html>
