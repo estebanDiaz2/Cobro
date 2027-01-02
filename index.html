@@ -352,7 +352,7 @@ window.editarFecha=async(id,actual)=>{
 let f=prompt('Fecha del préstamo, así: 2026-12-31',actual);
 if(!f)return;
 await patch("prestamos",id,{fecha_inicio:f});
-alert('Fecha cambiada ✅');cargar();};
+alert('Fecha cambiada ✅');await cargar();pintarEditar();};
 window.pintarRuta=()=>{
 let idCob=document.getElementById('selCobradorRuta').value;
 let dia=+document.getElementById('selDiaRuta').value;
