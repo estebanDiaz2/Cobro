@@ -537,4 +537,69 @@ return `<div class="item"><b>${u.nombre}</b>${u.id==cob.id?' (yo)':''}<br>
 <small>Cobrado hoy: <b>${pl(c)}</b><br>
 Prestado hoy: ${pl(p)} · Gastos: ${pl(g)}<br>
 Debe tener: <b>${pl(c-p-g)}</b></small></div>`;}).join('');};
+</script><script>
+// CEDULA + HISTORIAL DE CLIENTES (PARA TODOS)
+setInterval(()=>{
+let cn=document.getElementById('cn');
+if(cn&&!document.getElementById('cced')){
+cn.insertAdjacentHTML('afterend','<input id="cced" placeholder="Cédula" inputmode="numeric">');}
+let b=document.getElementById('buscar');
+if(b)b.placeholder='Buscar nombre, cédula, celular o negocio';
+if(document.getElementById('sHistorial'))return;
+let app=document.getElementById('app');if(!app)return;
+app.insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sHistorial');pintarHistorial('')">📜 Historial de clientes ▾</button>
+<div class="card sec" id="sHistorial">
+<input placeholder="Buscar nombre o cédula" oninput="pintarHistorial(this.value)">
+<div id="listaHistorial"></div></div>`);
+},800);
+// Buscar también por cédula al represtar
+window.llenar=function(){
+let q=(document.getElementById('buscar').value||'').toLowerCase();
+let f=ord().filter(c=>((c.nombre||'')+' '+(c.cedula||'')+' '+(c.celular||'')+' '+(c.negocio||'')).toLowerCase().includes(q));
+document.getElementById('pcli').innerHTML=f.map(c=>
+`<option value="${c.id}">${c.nombre} · ${c.cedula||'sin cédula'} · ${c.celular||''}</option>`).join('')
+||"<option value=''>No se encontró</option>";};
+// Crear cliente con cédula y sin duplicar
+window.nuevo=async()=>{
+if(!$('cn').value)return alert('Escribe el nombre');
+let ced=($('cced')?$('cced').value:'').replace(/\D/g,'');
+let cel=($('cc').value||'').replace(/\D/g,'');
+let todos=await get('clientes'),cobs=await get('cobradores');
+let ids=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id).map(u=>u.id);
+let mios=todos.filter(c=>ids.includes(c.cobrador_id));
+let ya=mios.find(c=>(ced&&String(c.cedula||'').replace(/\D/g,'')==ced)
+||(cel&&String(c.celular||'').replace(/\D/g,'')==cel));
+if(ya)return alert('⚠️ Ese cliente ya existe: '+ya.nombre+
+'\nNo lo crees otra vez. Usa 🔁 Prestarle otra vez y búscalo por su cédula o celular.');
+let c=await post('clientes',{nombre:$('cn').value,cedula:ced||null,
+celular:$('cc').value,direccion:$('cd').value,negocio:$('cneg').value,
+cobrador_id:cob.id,orden:cli.length+1});
+if(c&&c[0]&&await guardarPre(c[0].id,1)){alert('Guardado ✅');cargar();}};
+window.agregarCedula=async(id)=>{
+let ced=prompt('Cédula del cliente:');if(!ced)return;
+ced=ced.replace(/\D/g,'');
+if(cli.some(c=>c.id!=id&&String(c.cedula||'').replace(/\D/g,'')==ced))
+return alert('⚠️ Esa cédula ya la tiene otro cliente.');
+await patch('clientes',id,{cedula:ced});
+alert('Cédula guardada ✅');await cargar();pintarHistorial('');};
+window.pintarHistorial=(q)=>{
+q=(q||'').toLowerCase();
+let lista=ord().filter(c=>((c.nombre||'')+' '+(c.cedula||'')).toLowerCase().includes(q));
+document.getElementById('listaHistorial').innerHTML=lista.map(c=>{
+let ps=pre.filter(p=>p.cliente_id==c.id);
+let prestado=ps.reduce((s,p)=>s+ +p.monto,0);
+let pagadoT=ps.reduce((s,p)=>s+pagado(p),0);
+let debe=ps.reduce((s,p)=>s+Math.max(0,p.total-pagado(p)),0);
+let pagados=ps.filter(p=>p.total-pagado(p)<=0).length;
+let enMora=ps.filter(p=>mora(p)>0).length;
+return `<div class="item"><b>${c.nombre}</b><br>
+<small>Cédula: ${c.cedula||'⚠️ sin cédula'} · ${c.celular||''}<br>
+Créditos: <b>${ps.length}</b> (${pagados} pagados${enMora?', '+enMora+' en mora':''})<br>
+Prestado en total: ${pl(prestado)} · Ha pagado: ${pl(pagadoT)}<br>
+Debe hoy: <b>${pl(debe)}</b></small><br>
+${ps.map(p=>`<small>• ${p.fecha_inicio||''} · ${pl(p.monto)} ${p.frecuencia} · ${
+p.total-pagado(p)<=0?'✅ pagado':'debe '+pl(p.total-pagado(p))}</small><br>`).join('')}
+${c.cedula?'':`<button onclick="agregarCedula('${c.id}')">🪪 Agregar cédula</button>`}
+</div>`;}).join('')||'<p>No se encontró ese cliente.</p>';};
 </script></body></html>
