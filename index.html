@@ -343,9 +343,10 @@ Fecha: ${p.fecha_inicio||''} · Debe: ${pl(p.total-pagado(p))}</small><br>
 <button class="azul" onclick="editarFecha('${p.id}','${p.fecha_inicio||''}')">🗓️ Cambiar fecha</button></div>`;}).join('')
 ||'<p>No hay préstamos.</p>';};
 window.editarDia=async(id)=>{
-let n=prompt('Escribe el número:\n1 Lunes\n2 Martes\n3 Miércoles\n4 Jueves\n5 Viernes\n6 Sábado');
-if(!n||n<1||n>6)return;
-await patch("prestamos",id,{dia_cobro:+n});
+let n=prompt('Escribe el número:\n0 Diario (todos los días)\n1 Lunes\n2 Martes\n3 Miércoles\n4 Jueves\n5 Viernes\n6 Sábado');
+if(n===null||n===''||n<0||n>6)return;
+if(+n===0)await patch("prestamos",id,{frecuencia:'diario'});
+else await patch("prestamos",id,{frecuencia:'semanal',dia_cobro:+n});
 alert('Día cambiado ✅');cargar();};
 window.editarFecha=async(id,actual)=>{
 let f=prompt('Fecha del préstamo, así: 2026-12-31',actual);
