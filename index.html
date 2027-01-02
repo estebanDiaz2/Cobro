@@ -1102,15 +1102,4 @@ let r=document.getElementById('resumen');
 if(r)r.style.display='none';
 },500);
 </script>
-<script>
-// SI YA HAY SECRETARIA, ESCONDER CREAR Y HACER SECRETARIA
-setInterval(()=>{
-let yaHay=document.body.textContent.includes('Secretaria actual:');
-let f=document.getElementById('formSecretaria');
-if(f)f.style.display=yaHay?'none':'';
-document.querySelectorAll('button').forEach(b=>{
-if(b.textContent.includes('Hacer secretaria'))
-b.style.display=yaHay?'none':'';
-});
-},500);
-</script></body></html>
+</body></html>
