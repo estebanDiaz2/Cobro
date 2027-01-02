@@ -1099,4 +1099,23 @@ d.textContent.includes('Cartera por cobrar')&&
 .sort((a,b)=>a.textContent.length-b.textContent.length)[0];
 if(tarjeta)tarjeta.style.display='none';
 },500);
+</script>
+<script>
+// BOTON DE SALIR PARA LA SECRETARIA
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='secretaria')return;
+if(document.getElementById('salirSec'))return;
+let b=document.createElement('button');
+b.id='salirSec';b.textContent='Cerrar sesión';
+b.style.cssText='position:fixed;top:10px;right:10px;z-index:9999;'+
+'background:#b91c1c;color:#fff;border:0;border-radius:8px;'+
+'padding:10px 14px;font-size:15px';
+b.onclick=()=>{
+if(typeof salir=='function')return salir();
+if(typeof cerrarSesion=='function')return cerrarSesion();
+Object.keys(localStorage).forEach(k=>{
+if(/cob|sesion|usuario|login/i.test(k))localStorage.removeItem(k);});
+location.reload();};
+document.body.appendChild(b);
+},500);
 </script></body></html>
