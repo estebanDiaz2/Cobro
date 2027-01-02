@@ -347,7 +347,7 @@ let n=prompt('Escribe el número:\n0 Diario (todos los días)\n1 Lunes\n2 Martes
 if(n===null||n===''||n<0||n>6)return;
 if(+n===0)await patch("prestamos",id,{frecuencia:'diario'});
 else await patch("prestamos",id,{frecuencia:'semanal',dia_cobro:+n});
-alert('Día cambiado ✅');cargar();};
+alert('Día cambiado ✅');await cargar();pintarEditar();};
 window.editarFecha=async(id,actual)=>{
 let f=prompt('Fecha del préstamo, así: 2026-12-31',actual);
 if(!f)return;
