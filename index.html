@@ -792,6 +792,8 @@ let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
 let ids=mios.map(u=>u.id);
 let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').length;
 let sec=mios.find(u=>u.rol=='secretaria');
+let f=document.getElementById('formSecretaria');
+if(f)f.style.display=sec?'none':'';
 document.getElementById('listaSecretaria').innerHTML=
 `<p>${sec?'Secretaria actual: <b>'+sec.nombre+'</b>':'⚠️ Todavía no tienes secretaria.'}<br>
 <small>Liquidaciones pendientes: <b>${pend}</b></small></p>`+
