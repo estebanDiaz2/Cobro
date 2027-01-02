@@ -101,7 +101,7 @@ let calle=pre.reduce((s,p)=>s+(p.total-pagado(p))*(p.monto/p.total),0);
 let gan=pag.reduce((s,x)=>{let p=pre.find(y=>y.id==x.prestamo_id);return p?s+ +x.monto*((p.total-p.monto)/p.total):s},0);
 $("resumen").innerHTML=`Clientes: ${cli.length} · En mora: ${pre.filter(p=>mora(p)>0).length}<br>Capital prestado: ${pl(cap)}<br>Cartera por cobrar: ${pl(car)}<br>Cobrado total: ${pl(cobrado)}<br>Gastos totales: ${pl(tg)}`;
 let h=cuentas(),neto=h.c-h.g-h.p,base=+(cob&&cob.base||0);
-let caja=base+cobrado-cap-tg-liq.reduce((s,l)=>s+ +l.entregado,0);
+let caja=base+cobrado-cap-tg-liq.filter(l=>!l.estado||l.estado=='aprobada').reduce((s,l)=>s+ +l.entregado,0);
 $("panel").innerHTML=`<b>Hoy ${hoy()} (${DIAS[ds(hoy())]})</b><br>Cobrado hoy: ${pl(h.c)}<br>Prestado hoy: ${pl(h.p)}<br>Gastos hoy: ${pl(h.g)}`;
 $("neto").innerHTML=`<span class="grande"><b>Debes tener: ${pl(neto)}</b></span><hr>Capital en la calle: ${pl(calle)}<br>Cartera por cobrar: ${pl(car)}<br>Ganancia ya cobrada: ${pl(gan)}<br>${base>0?`Base: ${pl(base)}<br><b>Caja que debe tener: ${pl(caja)}</b>`:"<small>Sin base: cuentas del dueño</small>"}`;
 $("lliq").innerHTML=[...liq].reverse().slice(0,10).map(l=>`<div class="item"><b>${l.fecha}</b><br><small>Cobrado ${pl(l.cobrado)} · Prestado ${pl(l.prestado)} · Gastos ${pl(l.gastos)}</small><br>Entregado: <b>${pl(l.entregado)}</b></div>`).join("")||"Sin liquidaciones";
