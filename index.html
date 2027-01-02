@@ -691,4 +691,84 @@ d.innerHTML='<small>🟢 Diario 🔵 Semanal 🟣 Quincenal 🟠 Mensual<br>'+
 '🟡 Se pasó de las cuotas &nbsp; 🔴 6 meses sin abonar</small>';
 s.prepend(d);}});
 },800);
-  </script></body></html>
+  </script>
+<script>
+// MENU SECRETARIA (PARA TODO ADMINISTRADOR)
+setInterval(()=>{
+if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
+if(document.getElementById('sSecretaria'))return;
+document.getElementById('app').insertAdjacentHTML('beforeend',`
+<button class="menu" onclick="abrir('sSecretaria');pintarSecretaria()">🗂️ Secretaria ▾</button>
+<div class="card sec" id="sSecretaria">
+<b>Crear inicio de sesión de la secretaria</b>
+<input id="secNombre" placeholder="Nombre de la secretaria">
+<input id="secCuenta" placeholder="Usuario, sin espacios. Ej: secretaria1">
+<input id="secClave" placeholder="Contraseña que tú escoges, mínimo 6">
+<button onclick="crearSecretaria()">🗂️ Crear secretaria</button>
+<hr><div id="listaSecretaria">Cargando...</div></div>`);
+},800);
+window.crearSecretaria=async()=>{
+if(cob.rol!='admin')return alert('Solo el administrador puede crear la secretaria.');
+let nombre=$('secNombre').value.trim();
+let cuenta=$('secCuenta').value.trim().replace(/\s/g,'').toLowerCase();
+let clave=$('secClave').value.trim();
+if(!nombre||!cuenta||!clave)return alert('Falta nombre, usuario o contraseña.');
+if(clave.length<6)return alert('La contraseña debe tener mínimo 6 caracteres.');
+let cobs=await get('cobradores');
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+if(mios.some(u=>u.rol=='secretaria'))
+return alert('Ya tienes una secretaria. Primero quítale lo de secretaria a la actual.');
+if(cobs.some(u=>String(u.usuario||'').toLowerCase().includes(cuenta)))
+return alert('Ese usuario ya existe, escoge otro.');
+alert('Creando...');
+let r=await fetch(U+"/functions/v1/Crear-cobrador",{method:"POST",
+headers:{...H,"Content-Type":"application/json"},
+body:JSON.stringify({nombre:nombre,cuenta:cuenta,clave:clave})});
+let t=await r.text();
+if(!r.ok)return alert('No se pudo crear: '+t);
+let nuevos=await get('cobradores');
+let nueva=nuevos.filter(u=>u.nombre==nombre&&!u.clave_visible).pop();
+if(nueva)await patch('cobradores',nueva.id,
+{rol:'secretaria',clave_visible:clave,empresa_id:cob.empresa_id});
+alert('Secretaria creada ✅\nUsuario: '+cuenta+'\nContraseña: '+clave);
+pintarSecretaria();};
+window.cambiarRol=async(id,rol,nombre)=>{
+if(cob.rol!='admin')return alert('Solo el administrador puede hacer eso.');
+if(!confirm(rol=='secretaria'
+?'¿Volver secretaria a '+nombre+'?'
+:'¿Quitarle lo de secretaria a '+nombre+'?'))return;
+await patch('cobradores',id,{rol});
+alert('Listo ✅');pintarSecretaria();};
+window.cambiarClaveSecretaria=async(id,nombre)=>{
+if(cob.rol!='admin')return alert('Solo el administrador puede cambiar la contraseña.');
+let clave=prompt('Nueva contraseña para '+nombre+', mínimo 6:');
+if(!clave)return;
+if(clave.length<6)return alert('Mínimo 6 caracteres.');
+let r=await fetch(U+"/functions/v1/Cambiar-clave",{method:"POST",
+headers:{...H,"Content-Type":"application/json"},
+body:JSON.stringify({id:id,clave:clave})});
+let t=await r.text();
+if(!r.ok)return alert('No se pudo: '+t);
+alert('Contraseña cambiada ✅\nNueva contraseña: '+clave);
+pintarSecretaria();};
+window.pintarSecretaria=async()=>{
+let cobs=await get('cobradores'),liqs=await get('liquidaciones');
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+let ids=mios.map(u=>u.id);
+let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').length;
+let sec=mios.find(u=>u.rol=='secretaria');
+document.getElementById('listaSecretaria').innerHTML=
+`<p>${sec?'Secretaria actual: <b>'+sec.nombre+'</b>':'⚠️ Todavía no tienes secretaria.'}<br>
+<small>Liquidaciones esperando tu autorización: <b>${pend}</b><br>
+La secretaria puede revisar lo cobrado, pero autorizar solo puedes tú.</small></p>`+
+mios.filter(u=>u.id!=cob.id&&u.rol!='admin').map(u=>`
+<div class="item"><b>${u.nombre||'Sin nombre'}</b>
+${u.rol=='secretaria'?'· 🗂️ Secretaria':''}<br>
+<small>Usuario: <b>${u.usuario||'—'}</b><br>
+Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
+${u.rol=='secretaria'
+?`<button onclick="cambiarClaveSecretaria('${u.id}','${u.nombre}')">🔑 Cambiar contraseña</button>
+<button class="azul" onclick="cambiarRol('${u.id}','cobrador','${u.nombre}')">Quitar secretaria</button>`
+:`<button class="azul" onclick="cambiarRol('${u.id}','secretaria','${u.nombre}')">🗂️ Hacer secretaria</button>`}
+</div>`).join('');};
+</script></body></html>
