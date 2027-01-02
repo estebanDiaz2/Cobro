@@ -805,7 +805,7 @@ Contraseña: <b>${u.clave_visible||'⚠️ no guardada'}</b></small><br>
 ${u.rol=='secretaria'
 ?`<button onclick="cambiarClaveSecretaria('${u.id}','${u.nombre}')">🔑 Cambiar contraseña</button>
 <button class="azul" onclick="cambiarRol('${u.id}','cobrador','${u.nombre}')">Quitar secretaria</button>`
-:`<button class="azul" onclick="cambiarRol('${u.id}','secretaria','${u.nombre}')">🗂️ Hacer secretaria</button>`}
+:sec?'':`<button class="azul" onclick="cambiarRol('${u.id}','secretaria','${u.nombre}')">🗂️ Hacer secretaria</button>`}
 </div>`).join('');};
             </script>
 <script>
