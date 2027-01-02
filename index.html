@@ -602,50 +602,7 @@ ${ps.map(p=>`<small>• ${p.fecha_inicio||''} · ${pl(p.monto)} ${p.frecuencia} 
 p.total-pagado(p)<=0?'✅ pagado':'debe '+pl(p.total-pagado(p))}</small><br>`).join('')}
 ${c.cedula?'':`<button onclick="agregarCedula('${c.id}')">🪪 Agregar cédula</button>`}
 </div>`;}).join('')||'<p>No se encontró ese cliente.</p>';};
-</script><script>
-// LIQUIDACION CON AUTORIZACION DEL ADMINISTRADOR
-window.liquidar=async()=>{
-let h=cuentas(),n=h.c-h.g-h.p;
-let hoyL=liq.filter(l=>l.cobrador_id==cob.id&&l.fecha==hoy());
-if(hoyL.some(l=>l.estado=='aprobada'))
-return alert('La liquidación de hoy ya fue autorizada ✅');
-if(hoyL.some(l=>l.estado=='pendiente'))
-return alert('Ya enviaste la liquidación de hoy.\nEstá esperando autorización del administrador.');
-if(!confirm('¿Enviar la liquidación de hoy?\nCobrado: '+pl(h.c)+
-'\nPrestado: '+pl(h.p)+'\nGastos: '+pl(h.g)+
-'\nDebes entregar: '+pl(n)))return;
-await post('liquidaciones',{cobrador_id:cob.id,fecha:hoy(),
-cobrado:h.c,prestado:h.p,gastos:h.g,entregado:n,estado:'pendiente'});
-alert('Liquidación enviada 📩\nQueda pendiente de autorización del administrador.');
-cargar();};
-setInterval(()=>{
-if(typeof cob==='undefined'||!cob||cob.rol!='admin')return;
-if(document.getElementById('sAutorizarLiq'))return;
-document.getElementById('app').insertAdjacentHTML('beforeend',`
-<button class="menu" onclick="abrir('sAutorizarLiq');pintarLiqPendientes()">✅ Autorizar liquidaciones ▾</button>
-<div class="card sec" id="sAutorizarLiq"><div id="listaLiqPendientes">Cargando...</div></div>`);
-},800);
-window.pintarLiqPendientes=async()=>{
-let cobs=await get('cobradores'),liqs=await get('liquidaciones');
-if(!Array.isArray(cobs))cobs=[];if(!Array.isArray(liqs))liqs=[];
-let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
-let ids=mios.map(u=>u.id);
-let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').reverse();
-document.getElementById('listaLiqPendientes').innerHTML=pend.map(l=>{
-let u=mios.find(x=>x.id==l.cobrador_id)||{};
-return `<div class="item"><b>${u.nombre||'Cobrador'}</b> · ${l.fecha}<br>
-<small>Cobrado: ${pl(l.cobrado)}<br>Prestado: ${pl(l.prestado)}<br>
-Gastos: ${pl(l.gastos)}<br>Debe entregar: <b>${pl(l.entregado)}</b></small><br>
-<button onclick="resolverLiq('${l.id}','aprobada')">✅ Autorizar</button>
-<button style="background:#b91c1c;color:#fff" onclick="resolverLiq('${l.id}','rechazada')">❌ Rechazar</button>
-</div>`;}).join('')||'<p>No hay liquidaciones esperando autorización.</p>';};
-window.resolverLiq=async(id,estado)=>{
-if(!confirm(estado=='aprobada'?'¿Autorizar esta liquidación?':
-'¿Rechazarla? El cobrador tendrá que enviarla otra vez.'))return;
-await patch('liquidaciones',id,{estado});
-alert(estado=='aprobada'?'Liquidación autorizada ✅':'Liquidación rechazada ❌');
-await cargar();pintarLiqPendientes();};
-</script>
+  </script>
 <script>
 // COLOR DE LA TARJETA: MODO DE PAGO, AMARILLO Y ROJO
 const COLORES_PAGO={
