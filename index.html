@@ -242,6 +242,7 @@ document.getElementById('main').innerHTML=`<div class="card">
 <p>Renueva para seguir usando la app. $25.000 al mes el dueño y una ruta, cada ruta extra $25.000.</p>
 <a href="https://wa.me/57${MI_WHATSAPP_COBRO}?text=${encodeURIComponent('Hola, soy de '+mi.nombre+'. Quiero renovar mi suscripción de Cobro.')}" target="_blank">
 <button>💬 Renovar por WhatsApp</button></a>
+<button onclick="location.reload()">✅ Ya pagué, revisar</button>
 <button class="rojo" onclick="salir()">Cerrar sesión</button></div>`;
 return;}
 if(mi.nombre!=='Mi empresa'&&dias<=2&&!document.getElementById('avisoVence')){
