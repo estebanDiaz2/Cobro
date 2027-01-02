@@ -800,4 +800,47 @@ ${u.rol=='secretaria'
 <button class="azul" onclick="cambiarRol('${u.id}','cobrador','${u.nombre}')">Quitar secretaria</button>`
 :`<button class="azul" onclick="cambiarRol('${u.id}','secretaria','${u.nombre}')">🗂️ Hacer secretaria</button>`}
 </div>`).join('');};
-            </script></body></html>
+            </script>
+<script>
+// LA BASE SE SUMA A LA LIQUIDACION
+window.liquidar=async()=>{
+let h=cuentas(),base=+cob.base||0;
+let n=base+h.c-h.g-h.p;
+let hoyL=liq.filter(l=>l.cobrador_id==cob.id&&l.fecha==hoy());
+if(hoyL.some(l=>l.estado=='aprobada'))
+return alert('La liquidación de hoy ya fue autorizada ✅');
+if(hoyL.some(l=>l.estado=='pendiente'))
+return alert('Ya enviaste la liquidación de hoy.\nEstá esperando autorización.');
+if(!confirm('¿Enviar la liquidación de hoy?\nBase: '+pl(base)+
+'\n+ Cobrado: '+pl(h.c)+'\n− Prestado: '+pl(h.p)+
+'\n− Gastos: '+pl(h.g)+'\nDebes entregar: '+pl(n)))return;
+await post('liquidaciones',{cobrador_id:cob.id,fecha:hoy(),base:base,
+cobrado:h.c,prestado:h.p,gastos:h.g,entregado:n,estado:'pendiente'});
+alert('Liquidación enviada 📩\nQueda pendiente de autorización.');
+cargar();};
+window.pintarLiqPendientes=async()=>{
+let cobs=await get('cobradores'),liqs=await get('liquidaciones');
+if(!Array.isArray(cobs))cobs=[];if(!Array.isArray(liqs))liqs=[];
+let mios=cobs.filter(u=>!cob.empresa_id||u.empresa_id==cob.empresa_id);
+let ids=mios.map(u=>u.id);
+let pend=liqs.filter(l=>ids.includes(l.cobrador_id)&&l.estado=='pendiente').reverse();
+document.getElementById('listaLiqPendientes').innerHTML=pend.map(l=>{
+let u=mios.find(x=>x.id==l.cobrador_id)||{};
+return `<div class="item"><b>${u.nombre||'Cobrador'}</b> · ${l.fecha}<br>
+<small>Base: ${pl(l.base||0)}<br>+ Cobrado: ${pl(l.cobrado)}<br>
+− Prestado: ${pl(l.prestado)}<br>− Gastos: ${pl(l.gastos)}<br>
+Debe entregar: <b>${pl(l.entregado)}</b></small><br>
+<button onclick="resolverLiq('${l.id}','aprobada','${l.cobrador_id}')">✅ Autorizar</button>
+<button style="background:#b91c1c;color:#fff" onclick="resolverLiq('${l.id}','rechazada','${l.cobrador_id}')">❌ Rechazar</button>
+</div>`;}).join('')||'<p>No hay liquidaciones esperando autorización.</p>';};
+window.resolverLiq=async(id,estado,cobradorId)=>{
+if(!esAdminOSec())return alert('No puedes autorizar liquidaciones.');
+if(!confirm(estado=='aprobada'?'¿Autorizar esta liquidación?\nLa base de esa ruta queda en $0.'
+:'¿Rechazarla? El cobrador tendrá que enviarla otra vez.'))return;
+await patch('liquidaciones',id,{estado});
+if(estado=='aprobada'&&cobradorId)
+await patch('cobradores',cobradorId,{base:0});
+alert(estado=='aprobada'?'Liquidación autorizada ✅\nBase en $0, póngale la nueva.'
+:'Liquidación rechazada ❌');
+await cargar();pintarLiqPendientes();};
+</script></body></html>
